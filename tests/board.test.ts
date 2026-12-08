@@ -1,5 +1,29 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { softBreak } from '../src/ui/board';
+
+describe('styles.css', () => {
+  // An unclosed rule does not fail loudly: browsers that support CSS nesting
+  // read everything after it as nested inside it. A dropped "}" after the toast
+  // once silently switched off the row-opening animation and the
+  // reduced-motion guard together.
+  it('closes every brace it opens', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    let depth = 0;
+    let topLevelRules = 0;
+    for (const ch of css) {
+      if (ch === '{') depth++;
+      if (ch === '}') {
+        depth--;
+        if (depth === 0) topLevelRules++;
+      }
+      expect(depth).toBeGreaterThanOrEqual(0);
+    }
+    expect(depth).toBe(0);
+    expect(topLevelRules).toBeGreaterThan(50);
+  });
+});
 
 const SHY = '­';
 

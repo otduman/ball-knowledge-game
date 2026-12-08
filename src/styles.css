@@ -1003,6 +1003,8 @@ button.act-dark:focus-visible {
 .toast.on {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
 /* ---- rows open one at a time ---- */
 
 /* The board grows downward. A new ticket fades and settles into place; nothing
