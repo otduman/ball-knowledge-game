@@ -18,6 +18,23 @@
   --miss-wash: rgba(163, 43, 20, 0.09);
   --scrim: rgba(22, 17, 15, 0.55);
 
+  /* One colour per sport, carried from the column heading to every answer
+     under it. The -ink shades are for text, which needs more contrast than a
+     4px stripe does. */
+  --football: #1f8a63;
+  --football-ink: #146b4b;
+  --nba: #e2711d;
+  --nba-ink: #a9520f;
+  --on-hit: #ffffff;
+
+  /* Tickets */
+  --ticket-edge: #16110f;
+  --ticket-done: #ffffff;
+  --perforation: rgba(22, 17, 15, 0.42);
+  --slot: rgba(255, 255, 255, 0.32);
+  --slot-edge: rgba(22, 17, 15, 0.38);
+  --card-edge: #16110f;
+
   /* The bottom bar and its button invert against the page in light mode. In
      dark mode inverting again would put a floodlight at the bottom of the
      screen, so they become raised surfaces instead. */
@@ -40,14 +57,27 @@
     --ink: #f4e7dd;
     --ink-soft: #a3907f;
     --hit: #63c99d;
-    --miss: #f08163;
+    --miss: #f2667a;
     --rule: rgba(244, 231, 221, 0.2);
 
     --dots: rgba(244, 231, 221, 0.035);
     --faint: rgba(244, 231, 221, 0.28);
     --dotted: rgba(244, 231, 221, 0.4);
-    --miss-wash: rgba(240, 129, 99, 0.13);
+    --miss-wash: rgba(242, 102, 122, 0.14);
     --scrim: rgba(0, 0, 0, 0.68);
+
+    --football: #3fae80;
+    --football-ink: #6fd3a6;
+    --nba: #f0902f;
+    --nba-ink: #f7ad5e;
+    --on-hit: #0e1a14;
+
+    --ticket-edge: rgba(244, 231, 221, 0.55);
+    --ticket-done: #261f19;
+    --perforation: rgba(244, 231, 221, 0.32);
+    --slot: rgba(244, 231, 221, 0.03);
+    --slot-edge: rgba(244, 231, 221, 0.3);
+    --card-edge: rgba(244, 231, 221, 0.5);
 
     --bar-bg: #241e18;
     --bar-fg: #f4e7dd;
@@ -174,46 +204,55 @@ h1 span {
 }
 
 /* ---- board ---- */
-.board {
-  display: grid;
-  /* Overridden per board from the grid's column count; this is the pre-script
-     default so the first paint is not a single stacked column. */
-  grid-template-columns: 1.2fr repeat(2, 1fr);
-  gap: 5px;
-}
 
-.corner {
+/* Each open row is a match ticket: a stub carrying its depth, torn along a
+   perforation from a body holding the question and its two cells. The old
+   board was one grid of pale boxes where an empty cell, a filled one and a
+   heading all read at the same weight; the ticket makes each row one object
+   and lets the heading run the full width above its cells. */
+.board {
+  --stub: 44px;
+  --body-pad: 9px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 4px 2px;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  line-height: 1.5;
+  gap: 9px;
+}
+
+/* Sport headings sit over the cell columns, which start after the stub. */
+.colhead {
+  display: grid;
+  gap: 8px;
+  padding: 0 calc(var(--body-pad) + 1.5px) 0 calc(var(--stub) + var(--body-pad) + 1.5px);
+  margin-bottom: -1px;
 }
 
 .head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  display: block;
   text-align: center;
   font-family: var(--display);
   text-transform: uppercase;
-  font-size: clamp(11px, 3.5vw, 16px);
+  font-size: clamp(12px, 3.6vw, 16px);
   line-height: 0.95;
   letter-spacing: -0.02em;
-  padding: 0 2px 6px;
-  border-bottom: 2px solid var(--ink);
+  padding: 0 2px 5px;
   background: transparent;
-  border-left: 0;
-  border-right: 0;
-  border-top: 0;
+  border: 0;
   color: inherit;
   cursor: help;
 }
+/* Each sport keeps its colour from the heading down to every answer under it,
+   so the two columns read apart without reading the words. */
+.head::after {
+  content: '';
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  margin-top: 5px;
+  background: var(--sport, var(--ink));
+}
+[data-sport='football'] { --sport: var(--football); }
+[data-sport='nba'] { --sport: var(--nba); }
+
 .head:focus-visible,
 .rowhead:focus-visible {
   outline: 3px solid var(--ink);
@@ -232,68 +271,147 @@ button.rowhead .lbl {
   padding-bottom: 1px;
 }
 
-/* The member countries, inline under the heading — the explanation belongs on
-   the board, not hidden behind a tap. */
-.rowhead .sub,
-.head .sub {
-  display: block;
+.ticket {
+  display: flex;
+  background: var(--paper-lite);
+  border-radius: 8px;
+  /* A ring rather than a border, so the notches below can sit on top of it. */
+  box-shadow: 0 0 0 1.5px var(--ticket-edge);
+  margin: 1.5px;
+}
+.ticket.done {
+  background: var(--ticket-done);
+}
+
+.stub {
+  position: relative;
+  flex: none;
+  width: var(--stub);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 0;
+  border-right: 2px dashed var(--perforation);
+  border-radius: 8px 0 0 8px;
+}
+/* Half-circle bites at each end of the perforation, as on a real ticket. */
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  right: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--ticket-edge);
+}
+.stub::before {
+  top: -8.5px;
+  clip-path: inset(50% 0 0 0);
+}
+.stub::after {
+  bottom: -8.5px;
+  clip-path: inset(0 0 50% 0);
+}
+.stub-cap {
   font-family: var(--mono);
   font-size: 7.5px;
-  line-height: 1.35;
-  letter-spacing: 0.02em;
-  text-transform: none;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   color: var(--ink-soft);
-  margin-top: 3px;
+}
+.stub b {
+  font-family: var(--display);
+  font-size: 28px;
+  line-height: 0.9;
   font-weight: 400;
 }
-.head .sub {
-  display: none; /* column gutter has no vertical room */
+/* A cleared row tears its stub green, so progress reads down the left edge. */
+.ticket.done .stub {
+  background: var(--hit);
+  color: var(--on-hit);
+}
+.ticket.done .stub-cap {
+  color: var(--on-hit);
+  opacity: 0.8;
+}
+
+.ticket-body {
+  flex: 1;
+  min-width: 0;
+  padding: var(--body-pad) var(--body-pad) var(--body-pad) calc(var(--body-pad) + 3px);
 }
 
 .rowhead {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  padding-right: 7px;
-  border-right: 2px solid var(--ink);
-  text-align: right;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  text-align: left;
   background: transparent;
-  border-left: 0;
-  border-top: 0;
-  border-bottom: 0;
+  border: 0;
   color: inherit;
   font: inherit;
   cursor: help;
 }
+.rowhead .tag {
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 2px 5px;
+  border: 1.2px solid var(--ink);
+  border-radius: 3px;
+  line-height: 1.2;
+}
 .rowhead .lbl {
   font-family: var(--display);
   text-transform: uppercase;
-  font-size: clamp(10px, 3.2vw, 15px);
-  line-height: 0.95;
+  font-size: clamp(14px, 4.4vw, 19px);
+  line-height: 0.98;
   letter-spacing: -0.02em;
 }
+/* The member countries, inline under the heading — the explanation belongs on
+   the board, not hidden behind a tap. */
+.rowhead .sub {
+  font-family: var(--mono);
+  font-size: 9px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
 
-/* A cell holds a two-line name and a score stamp — about 60px of content. It
-   was square because the 3x3 grid made squares small; at two columns a square
-   is a 106px box a third full, and six of them do not fit a phone. Height is
-   set from the content instead, so the whole board lands on one screen. */
+.cells {
+  display: grid;
+  gap: 8px;
+}
+
+/* A cell holds a two-line name and a score — about 60px of content, so its
+   height comes from that rather than from a square. */
 .cell {
   position: relative;
-  min-height: clamp(70px, 18vw, 88px);
-  background: var(--paper-lite);
-  border: 1px solid var(--rule);
-  border-radius: 2px;
+  min-width: 0;
+  min-height: clamp(62px, 17vw, 76px);
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 5px;
+  gap: 4px;
+  padding: 6px 6px 6px 10px;
   cursor: pointer;
   overflow: hidden;
   font: inherit;
   color: inherit;
+  background: var(--slot);
+  border: 2px dashed var(--slot-edge);
 }
 .cell:disabled {
   cursor: default;
@@ -302,38 +420,77 @@ button.rowhead .lbl {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
+/* An empty cell is a button and should look like one: a solid disc, not a
+   faint plus sign on a box the same colour as the page. */
 .cell .plus {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--paper);
   font-family: var(--mono);
   font-size: 18px;
-  color: var(--faint);
+  font-weight: 700;
+  line-height: 1;
 }
 
+/* An answer is a white card standing up off the ticket, edged in its sport's
+   colour. The name is the loudest thing on it. */
 .cell.solved {
+  container-type: inline-size;
   background: var(--card);
+  border: 1.5px solid var(--card-edge);
+  box-shadow: 0 2px 0 var(--card-edge);
+}
+.cell.solved::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--sport, var(--hit));
 }
 .cell.solved .nm {
-  font-weight: 700;
-  font-size: clamp(9.5px, 2.9vw, 12.5px);
+  font-weight: 600;
+  font-size: clamp(9.5px, 2.8vw, 12px);
   line-height: 1.15;
   text-align: center;
-  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  max-width: 100%;
 }
 .cell.solved .surname {
   display: block;
-  font-size: 1.12em;
+  font-family: var(--display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  /* Fitted to the cell: its width over the longest run of letters that cannot
+     break (set as --len by the board), at Archivo Black's capital width of
+     about 0.72em plus a margin. A run too long to fit at a readable size
+     (Papastathopoulos in a 320px phone) wraps at the soft hyphen the board
+     put near its middle, rather than shrinking to something nobody can read
+     or splitting at whichever letter ran out of room. */
+  font-size: clamp(10.5px, calc(100cqi / (var(--len, 8) * 0.78)), 16px);
+  line-height: 1.02;
+  color: var(--ink);
+  hyphens: manual;
+  overflow-wrap: break-word;
 }
 
 .stamp {
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
-  color: var(--hit);
-  border: 1.5px solid var(--hit);
-  border-radius: 99px;
-  padding: 1.5px 6px;
+  color: var(--sport-ink, var(--hit));
 }
+[data-sport='football'] { --sport-ink: var(--football-ink); }
+[data-sport='nba'] { --sport-ink: var(--nba-ink); }
 
 .cell.dead {
+  border: 1.5px solid var(--rule);
   background: repeating-linear-gradient(
     45deg,
     var(--paper-lite),
@@ -341,9 +498,10 @@ button.rowhead .lbl {
     var(--miss-wash) 6px,
     var(--miss-wash) 12px
   );
+  gap: 2px;
 }
 .cell.dead .miss-nm {
-  font-size: clamp(8.5px, 2.6vw, 11px);
+  font-size: clamp(9px, 2.7vw, 11.5px);
   line-height: 1.25;
   text-align: center;
   color: var(--miss);
@@ -357,7 +515,6 @@ button.rowhead .lbl {
   text-transform: uppercase;
   color: var(--miss);
   opacity: 0.75;
-  margin-bottom: 1px;
 }
 
 @keyframes ink {
@@ -392,8 +549,19 @@ button.rowhead .lbl {
 }
 .cell.miss {
   animation: refuse 300ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-  border-color: var(--miss);
+  border: 2px solid var(--miss);
   background: var(--miss-wash);
+}
+.cell.miss .plus {
+  background: var(--miss);
+}
+.cell .nofit {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--miss);
 }
 
 /* Something has to happen under the thumb on press, or a slow board read as an
@@ -403,6 +571,28 @@ button.rowhead .lbl {
 }
 .cell {
   transition: transform 90ms ease-out, border-color 160ms ease-out;
+}
+
+/* The next row, still sealed: a dashed outline of the ticket to come. */
+.ticket.locked {
+  background: transparent;
+  box-shadow: 0 0 0 1.5px var(--perforation);
+  opacity: 0.6;
+}
+.ticket.locked .stub {
+  padding: 6px 0;
+}
+.ticket.locked .stub b {
+  font-size: 20px;
+}
+.ticket.locked .ticket-body {
+  display: flex;
+  align-items: center;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
 }
 
 /* ---- status bar ---- */
@@ -813,11 +1003,9 @@ button.act-dark:focus-visible {
 .toast.on {
   opacity: 1;
   transform: translate(-50%, 0);
-}
-
 /* ---- rows open one at a time ---- */
 
-/* The board grows downward. A new row fades and settles into place; nothing
+/* The board grows downward. A new ticket fades and settles into place; nothing
    else moves, because the rows above it are answers the player wants to keep
    reading. */
 @keyframes open-row {
@@ -827,71 +1015,16 @@ button.act-dark:focus-visible {
 .board > .opening {
   animation: open-row 380ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
 }
-.board > .opening:nth-child(3n) { animation-delay: 60ms; }
-.board > .opening:nth-child(3n + 1) { animation-delay: 30ms; }
+/* The stub's number lands a beat after the ticket, so the row states how deep
+   it is at the moment it arrives. */
+.opening .stub b {
+  animation: open-row 300ms ease-out 200ms both;
+}
 
-/* The footer counting down the rows still to come slides with the board rather
-   than snapping to its new position under it. */
-.locked {
+/* The sealed ticket below slides with the board rather than snapping to its
+   new position under it. */
+.ticket.locked {
   transition: opacity 200ms ease-out;
-}
-
-/* The difficulty ticks fill left to right as a row arrives, so the row states
-   how hard it is at the moment it appears rather than sitting there pre-set. */
-@keyframes tick-in {
-  from { opacity: 0; transform: scaleX(0.2); }
-}
-.opening .tier i.on {
-  animation: tick-in 260ms ease-out both;
-  transform-origin: left center;
-}
-.opening .tier i.on:nth-child(2) { animation-delay: 60ms; }
-.opening .tier i.on:nth-child(3) { animation-delay: 120ms; }
-.opening .tier i.on:nth-child(4) { animation-delay: 180ms; }
-.opening .tier i.on:nth-child(5) { animation-delay: 240ms; }
-.opening .tier b {
-  animation: open-row 300ms ease-out 260ms both;
-}
-
-/* Difficulty of the row, as ticks filled to its level plus the count in
-   figures. The ticks alone were 5x2px at a fifth opacity — the information was
-   on screen and unreadable, which is the same as not being there. */
-.tier {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 5px;
-}
-.tier i {
-  width: 7px;
-  height: 3px;
-  border-radius: 1px;
-  background: var(--ink);
-  opacity: 0.18;
-}
-.tier i.on {
-  opacity: 1;
-}
-.tier b {
-  font-family: var(--mono);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--ink-soft);
-  margin-left: 3px;
-}
-
-.locked {
-  grid-column: 1 / -1;
-  border-top: 1px solid var(--rule);
-  margin-top: 3px;
-  padding-top: 9px;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -21,7 +21,7 @@ score; rarity is the tiebreaker.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 92 tests
+npm test           # 98 tests
 npm run build      # typecheck, then bundle to dist/
 ```
 
@@ -180,17 +180,46 @@ the board fell from 13% of boards to 7%. Guesses fall with it, from fifteen for
 twelve cells to twelve for ten — two spare rather than three, because a shorter
 board should not have a proportionally more generous budget.
 
+### Every row is a match ticket
+
+The board used to be one grid of pale boxes: an empty cell was light pink on
+pink, an answered one was white on pink, and the only colour on it was a 9px
+points pill. Headings for a country, a spelling rule and a blend were set
+identically, and Football and NBA were the same black word. Everything was on
+screen and nothing read at a glance.
+
+Each open row is now a ticket. The stub on the left carries the row number in
+figures and tears green once the row is cleared, so progress reads down the
+left edge. The body has the heading at full width, with a tag naming the kind
+of question (Country, Letters, Era, Two at once...) so a player knows whether to
+think about places or spelling before reading the whole label. The next row
+waits below as a dashed, sealed ticket.
+
+The three cell states no longer share a look. An empty cell is a dashed slot
+with a solid "+" disc; an answer is a white card standing off the ticket, edged
+in its sport's colour, with the surname in display type; a refused guess is red
+and says so. Football is green and the NBA orange from the column heading down
+to every answer, and the refusal red was pushed toward rose in dark mode where
+it otherwise sat next to the NBA's orange.
+
+Surnames are fitted to the cell from their longest unbreakable run, so
+"Papastathopoulos" shrinks to one line where it can and "Gilgeous-Alexander"
+breaks at its hyphen. A run too long for a 320px phone gets one soft hyphen at
+the vowel-consonant boundary nearest its middle ("Papasta-thopoulos") rather
+than CSS `hyphens: auto`, which needs a dictionary for the page language and
+these names are not English words. "Jr" stays with the surname.
+
 ### Motion is feedback, not decoration
 
 Every animation in the game marks a moment the player caused, and nothing
 animates on its own. A correct answer stamps in with the points a beat behind
 the name, so the cell is awarded rather than merely filled. A refused guess
-shakes the cell and washes it red — the bottom bar flashes too, but the bar is
-at the far edge of the screen and the player is looking at the cell they aimed
-at, which is where the refusal belongs. The rarity score counts up rather than
+shakes the cell, washes it red and says "Not a fit" — the bottom bar flashes
+too, but the bar is at the far edge of the screen and the player is looking at
+the cell they aimed at, which is where the refusal belongs. The rarity score counts up rather than
 snapping, because it is the one number that rewards a good answer and a jump
-from 0 to 80 reads as a re-render. A new row fades in and fills its difficulty
-ticks left to right. The end of a board lets the verdict, the share block and
+from 0 to 80 reads as a re-render. A new ticket fades in and its row number
+lands a beat after it. The end of a board lets the verdict, the share block and
 the streak land in sequence.
 
 All of it sits behind one `prefers-reduced-motion` guard, and the score
@@ -229,7 +258,7 @@ top three rows at ten candidates each, so the same headings came round every few
 days. Overlapping them roughly doubles the candidates, and the board stays
 honest because [grid.ts](src/engine/grid.ts) requires each row to be strictly
 tighter than the row above rather than trusting the bands to arrange it. That is
-the promise the difficulty ticks make, so it is a test rather than a convention.
+the promise the row numbers make, so it is a test rather than a convention.
 
 Rows are drawn one per window from a seeded shuffle, not enumerated as whole
 boards: the product of six windows is far too large to enumerate and there is

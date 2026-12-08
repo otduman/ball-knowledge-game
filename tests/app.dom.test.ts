@@ -82,12 +82,42 @@ describe('the board boots', () => {
     );
   });
 
-  it('marks the row with its difficulty', () => {
+  it('marks the row with its depth on the ticket stub', () => {
     start(DAY_ONE);
-    const ticks = document.querySelectorAll('#board .rowhead .tier i');
-    expect(ticks).toHaveLength(MAX_DEPTH);
-    // Row one, so one tick lit.
-    expect(Array.from(ticks).filter((t) => t.className === 'on')).toHaveLength(1);
+    const stub = document.querySelector('#board .ticket:not(.locked) .stub');
+    expect(stub?.getAttribute('aria-label')).toBe(`Row 1 of ${MAX_DEPTH}`);
+    expect(stub?.querySelector('b')?.textContent).toBe('1');
+  });
+
+  it('tags the row with the kind of question it asks', () => {
+    start(DAY_ONE);
+    expect(document.querySelector('#board .rowhead .tag')?.textContent).not.toBe('');
+  });
+
+  it('says a refused guess on the cell it was aimed at', () => {
+    start(DAY_ONE);
+    const row = board.rows[0]!;
+    const col = board.cols[0]!;
+    const wrong = poolFor(row, board.cols[1]!).find((a) => !poolFor(row, col).includes(a))!;
+
+    cells()[0]?.click();
+    type(wrong.name);
+    options().find((o) => o.textContent?.includes(wrong.name))?.click();
+
+    const missed = document.querySelector('#board .cell.miss');
+    expect(missed).not.toBeNull();
+    expect(missed?.textContent).toContain('Not a fit');
+  });
+
+  it('colours each answer by its sport and marks a cleared row', () => {
+    start(DAY_ONE);
+    fillRow(1);
+    const first = document.querySelectorAll<HTMLElement>('#board .ticket')[0]!;
+    expect(first.classList.contains('done')).toBe(true);
+    const sports = Array.from(first.querySelectorAll<HTMLElement>('.cell.solved')).map(
+      (c) => c.dataset.sport,
+    );
+    expect(sports).toEqual(board.cols.map((c) => c.id.replace(/^sport:/, '')));
   });
 
   it('opens the picker and scores a correct answer', () => {
@@ -118,18 +148,16 @@ describe('rows opening', () => {
     // Only the new row carries the opening animation. The row above holds
     // answers the player is still reading and must not move again.
     const opening = Array.from(document.querySelectorAll('#board .opening'));
-    expect(opening).toHaveLength(1 + board.cols.length);
+    expect(opening).toHaveLength(1);
     expect(opening[0]?.textContent).toContain(board.rows[1]!.label);
   });
 
-  it('lights one more difficulty tick on each row down', () => {
+  it('numbers each ticket one deeper than the last', () => {
     start(DAY_ONE);
     fillRow(1);
 
-    const bars = Array.from(document.querySelectorAll('#board .rowhead .tier'));
-    expect(bars).toHaveLength(2);
-    expect(bars[0]?.querySelectorAll('i.on')).toHaveLength(1);
-    expect(bars[1]?.querySelectorAll('i.on')).toHaveLength(2);
+    const stubs = Array.from(document.querySelectorAll('#board .ticket:not(.locked) .stub b'));
+    expect(stubs.map((s) => s.textContent)).toEqual(['1', '2']);
   });
 
   it('keeps the animation to the one render that opened the row', () => {

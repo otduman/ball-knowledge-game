@@ -1,6 +1,6 @@
 import { athleteById } from '../data/rosters';
 import type { Athlete } from '../data/types';
-import type { Category } from '../engine/categories';
+import type { Category, CategoryGroup } from '../engine/categories';
 import { cellKey } from '../engine/dive';
 import type { Board } from '../engine/grid';
 import { MAX_DEPTH } from '../engine/levels';
@@ -29,17 +29,85 @@ export interface BoardView {
   revealed: boolean;
 }
 
+/**
+ * The kind of question a row asks, printed on its ticket. "Former Yugoslavia"
+ * and "Surname has Z" were set in the same type, so a player read every
+ * heading in full before knowing whether to think about places or spelling.
+ */
+const ROW_TAG: Record<CategoryGroup, string> = {
+  region: 'Region',
+  country: 'Country',
+  cluster: 'Country group',
+  era: 'Era',
+  letter: 'Letters',
+  name: 'Name',
+  reach: 'Fame',
+  origin: 'Origin',
+  build: 'Height',
+  role: 'Position',
+  blend: 'Two at once',
+  sport: '',
+};
+
+/** Generational suffixes belong to the surname: "Porter Jr", never a big "Jr". */
+const SUFFIXES = new Set(['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv']);
+
+/** Runs at least this long cannot fit a phone cell on one line at a readable size. */
+const SOFT_BREAK_FROM = 12;
+
+const VOWEL = /[aeiouy]/i;
+
+/**
+ * Offers one hyphenation point in a very long word: the vowel-to-consonant
+ * boundary nearest its middle, so "Andriuskevicius" can wrap as
+ * "Andriuske-vicius" rather than at whatever letter runs out of room. A soft
+ * hyphen is invisible unless the line actually breaks there. CSS `hyphens:
+ * auto` would do this, but it depends on the browser having a dictionary for
+ * the page language, and Greek and Lithuanian surnames are not English words.
+ */
+export function softBreak(word: string): string {
+  if (word.length < SOFT_BREAK_FROM) return word;
+  const middle = word.length / 2;
+  let best = -1;
+  for (let i = 2; i < word.length - 3; i++) {
+    const here = word[i] as string;
+    const next = word[i + 1] as string;
+    if (VOWEL.test(here) && !VOWEL.test(next) && (best < 0 || Math.abs(i + 1 - middle) < Math.abs(best - middle))) {
+      best = i + 1;
+    }
+  }
+  return best < 0 ? word : `${word.slice(0, best)}­${word.slice(best)}`;
+}
+
+/**
+ * A surname as a sized node. The type is fitted to the cell from the longest
+ * unbreakable run of letters, so "Papastathopoulos" shrinks to fit on one line
+ * instead of wrapping mid-word, while "Gilgeous-Alexander" keeps its size and
+ * breaks at the hyphen.
+ */
+function surnameNode(text: string): HTMLElement {
+  const longestRun = Math.max(...text.split(/[\s-]+/).map((part) => part.length));
+  const node = el('span', { className: 'surname', text: text.replace(/[^\s-]+/g, softBreak) });
+  node.style.setProperty('--len', String(Math.max(longestRun, 7)));
+  return node;
+}
+
+/** The sport a column stands for, used to colour its cells. */
+function sportOf(col: Category): string {
+  return col.id.replace(/^sport:/, '');
+}
+
 /** Renders the surname on its own, larger line, the way the prototype did. */
 function nameNode(athlete: Athlete): HTMLElement {
   const node = el('span', { className: 'nm' });
   const parts = athlete.name.split(' ');
-  if (parts.length > 1) {
-    node.append(
-      `${parts.slice(0, -1).join(' ')} `,
-      el('span', { className: 'surname', text: parts[parts.length - 1] as string }),
-    );
+  let cut = parts.length - 1;
+  while (cut > 1 && SUFFIXES.has((parts[cut] as string).toLowerCase())) cut--;
+
+  if (parts.length > 1 && cut > 0) {
+    node.append(`${parts.slice(0, cut).join(' ')} `, surnameNode(parts.slice(cut).join(' ')));
   } else {
-    node.textContent = athlete.name;
+    node.append(surnameNode(athlete.name));
   }
   return node;
 }
@@ -76,34 +144,36 @@ function deadCellNode(example: Athlete | undefined, rowLabel: string, colLabel: 
   return button;
 }
 
-function openCellNode(rowLabel: string, colLabel: string, onOpen: () => void): HTMLButtonElement {
+function openCellNode(rowLabel: string, colLabel: string, missed: boolean, onOpen: () => void): HTMLButtonElement {
   const button = el('button', {
-    className: 'cell',
+    className: missed ? 'cell miss' : 'cell',
     attrs: {
       type: 'button',
       'aria-label': `Name an athlete from ${rowLabel} in ${colLabel}.`,
     },
   });
   button.append(el('span', { className: 'plus', text: '+', attrs: { 'aria-hidden': 'true' } }));
+  // The shake says "no"; the words say what kind of no, without a trip to the toast.
+  if (missed) button.append(el('span', { className: 'nofit', text: 'Not a fit' }));
   button.addEventListener('click', onOpen);
   return button;
 }
 
 /**
- * The row's difficulty, as ticks filled to its depth plus the same count in
- * figures. It belongs on the row and not in the cells: both cells of a row
- * share a window, and one mark reads at a glance where two sets of dots did
- * not. The figures are there because six faint ticks did not read either —
- * row 1 and row 6 were indistinguishable without counting pixels.
+ * The torn-off end of a row's ticket: its depth, in figures large enough to
+ * read without counting. Five faint ticks said the same thing and nobody could
+ * tell row 2 from row 4 at a glance.
  */
-function tierNode(depth: number): HTMLElement {
-  const bar = el('span', {
-    className: 'tier',
-    attrs: { 'aria-label': `Difficulty ${depth} of ${MAX_DEPTH}` },
+function stubNode(depth: number): HTMLElement {
+  const stub = el('div', {
+    className: 'stub',
+    attrs: { 'aria-label': `Row ${depth} of ${MAX_DEPTH}` },
   });
-  for (let i = 1; i <= MAX_DEPTH; i++) bar.append(el('i', { className: i <= depth ? 'on' : '' }));
-  bar.append(el('b', { text: `${depth}/${MAX_DEPTH}`, attrs: { 'aria-hidden': 'true' } }));
-  return bar;
+  stub.append(
+    el('span', { className: 'stub-cap', text: 'Row', attrs: { 'aria-hidden': 'true' } }),
+    el('b', { text: String(depth), attrs: { 'aria-hidden': 'true' } }),
+  );
+  return stub;
 }
 
 /**
@@ -116,14 +186,15 @@ function headingNode(
   className: string,
   labelClass: string,
   handlers: BoardHandlers,
-  depth?: number,
+  tag?: string,
 ): HTMLElement {
   const label = el('span', { className: labelClass, text: category.label });
+  const tagNode = tag ? el('span', { className: 'tag', text: tag }) : undefined;
 
   if (!category.explain) {
     const plain = el('div', { className: `${className} plain` });
+    if (tagNode) plain.append(tagNode);
     plain.append(label);
-    if (depth) plain.append(tierNode(depth));
     return plain;
   }
 
@@ -131,9 +202,9 @@ function headingNode(
     className,
     attrs: { type: 'button', 'aria-label': `${category.label}. What counts: ${category.hint}` },
   });
+  if (tagNode) button.append(tagNode);
   button.append(label);
   if (category.shortHint) button.append(el('span', { className: 'sub', text: category.shortHint }));
-  if (depth) button.append(tierNode(depth));
   button.addEventListener('click', () => handlers.onExplain(category.id));
   return button;
 }
@@ -141,24 +212,30 @@ function headingNode(
 export function renderBoard(container: HTMLElement, view: BoardView, handlers: BoardHandlers): void {
   const { board, solved, openRows, openingRow, missCell, revealed } = view;
   clear(container);
-  container.style.gridTemplateColumns = `1.2fr repeat(${board.cols.length}, 1fr)`;
+  const columns = `repeat(${board.cols.length}, minmax(0, 1fr))`;
 
-  const corner = el('div', { className: 'corner' });
-  corner.append('Name one', el('br'), 'athlete per', el('br'), 'cell');
-  container.append(corner);
-
+  const colhead = el('div', { className: 'colhead' });
+  colhead.style.gridTemplateColumns = columns;
   for (const col of board.cols) {
-    container.append(headingNode(col, 'head', 'txt', handlers));
+    const head = headingNode(col, 'head', 'txt', handlers);
+    head.dataset.sport = sportOf(col);
+    colhead.append(head);
   }
+  container.append(colhead);
 
   for (let depth = 1; depth <= openRows; depth++) {
     const row = board.rows[depth - 1];
     if (!row) continue;
-    const opening = depth === openingRow ? ' opening' : '';
 
-    const heading = headingNode(row, 'rowhead', 'lbl', handlers, depth);
-    heading.className += opening;
-    container.append(heading);
+    const ticket = el('div', { className: 'ticket' });
+    if (depth === openingRow) ticket.classList.add('opening');
+    if (board.cols.every((col) => solved[cellKey(row.id, col.id)])) ticket.classList.add('done');
+
+    const body = el('div', { className: 'ticket-body' });
+    body.append(headingNode(row, 'rowhead', 'lbl', handlers, ROW_TAG[row.group]));
+
+    const cells = el('div', { className: 'cells' });
+    cells.style.gridTemplateColumns = columns;
 
     for (const col of board.cols) {
       const key = cellKey(row.id, col.id);
@@ -176,21 +253,30 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
         node = deadCellNode(example, row.label, col.label);
       }
       if (!node) {
-        node = openCellNode(row.label, col.label, () => handlers.onOpenCell(row.id, col.id));
+        node = openCellNode(row.label, col.label, key === missCell, () =>
+          handlers.onOpenCell(row.id, col.id),
+        );
       }
 
-      node.className += opening;
-      if (key === missCell) node.className += ' miss';
-      container.append(node);
+      node.dataset.sport = sportOf(col);
+      cells.append(node);
     }
+
+    body.append(cells);
+    ticket.append(stubNode(depth), body);
+    container.append(ticket);
   }
 
   if (!revealed && openRows < MAX_DEPTH) {
-    container.append(
+    const remaining = MAX_DEPTH - openRows;
+    const locked = el('div', { className: 'ticket locked' });
+    locked.append(
+      stubNode(openRows + 1),
       el('div', {
-        className: 'locked',
-        text: `${MAX_DEPTH - openRows} more ${MAX_DEPTH - openRows === 1 ? 'row' : 'rows'} below`,
+        className: 'ticket-body',
+        text: `Locked · ${remaining} more ${remaining === 1 ? 'row' : 'rows'} below`,
       }),
     );
+    container.append(locked);
   }
 }
