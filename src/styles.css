@@ -688,18 +688,6 @@ button.act-dark:focus-visible {
   display: none;
 }
 
-.sheet .q {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  padding-right: 52px;
-}
-.sheet .q b {
-  color: var(--ink);
-}
-
 .sheet-close {
   position: absolute;
   top: 12px;
@@ -719,30 +707,118 @@ button.act-dark:focus-visible {
   outline-offset: 2px;
 }
 
+/* ---- the guess drawer, inside the open ticket ---- */
+
+/* Tapping a cell opens its ticket: a second perforation tears across under the
+   cells and the search unfolds below it, where the question and the other half
+   of the row stay in view. The rest of the board steps back while it is open. */
+.board.picking > .ticket:not(.open),
+.board.picking > .colhead {
+  opacity: 0.38;
+  transition: opacity 200ms ease-out;
+}
+/* Room to scroll the open ticket to the top of the screen even when it is the
+   last one, so a phone keyboard has somewhere to go that is not over the list. */
+.board.picking::after {
+  content: '';
+  flex: none;
+  height: 45vh;
+}
+.ticket {
+  position: relative;
+  scroll-margin-top: 10px;
+}
+
+.drawer {
+  position: relative;
+  margin: 10px calc(-1 * var(--body-pad)) 0 calc(-1 * var(--body-pad) - 3px);
+  padding: 10px var(--body-pad) 0 calc(var(--body-pad) + 3px);
+  border-top: 2px dashed var(--perforation);
+  animation: drawer-open 320ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
+}
+.drawer[hidden] {
+  display: none;
+}
+@keyframes drawer-open {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+/* The tear meets the ticket's outer edge with the same half-circle bite the
+   stub has. Its other end runs into the stub's perforation, which needs none. */
+.drawer::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: -8.5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--ticket-edge);
+  clip-path: inset(0 50% 0 0);
+}
+
+.drawer-close {
+  position: absolute;
+  top: 7px;
+  right: var(--body-pad);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.drawer-close:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* What the cell accepts, at reading size rather than as a footnote. */
+.qualify {
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  margin: 0 0 9px;
+  padding-right: 40px;
+  min-height: 30px;
+}
+.qualify b {
+  color: var(--sport-ink, var(--ink));
+  font-weight: 700;
+}
+.drawer[data-sport='football'] { --sport: var(--football); --sport-ink: var(--football-ink); }
+.drawer[data-sport='nba'] { --sport: var(--nba); --sport-ink: var(--nba-ink); }
+
 #search {
   width: 100%;
-  margin-top: 9px;
-  padding: 12px;
+  padding: 11px 12px;
   border: 2px solid var(--ink);
-  border-radius: 2px;
+  border-radius: 6px;
   background: var(--card);
+  box-shadow: 0 2px 0 var(--card-edge);
   font-family: var(--body);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 #search:focus {
-  outline: 3px solid var(--hit);
+  outline: 3px solid var(--sport, var(--hit));
   outline-offset: 1px;
 }
 
 #sugg {
   list-style: none;
-  margin: 9px 0 0;
+  margin: 8px 0 0;
   padding: 0;
-  max-height: 36vh;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 #sugg li button {
   width: 100%;
@@ -750,56 +826,181 @@ button.act-dark:focus-visible {
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--rule);
-  padding: 11px 4px;
+  border-radius: 0;
+  padding: 10px 8px 10px 0;
   font-size: 15px;
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
   font-family: var(--body);
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  align-items: center;
+  gap: 9px;
+}
+/* Each result carries its sport's colour, the same edge its card would have. */
+#sugg li button::before {
+  content: '';
+  width: 4px;
+  align-self: stretch;
+  border-radius: 2px;
+  background: var(--sport-edge, var(--ink));
+  flex: none;
+}
+#sugg li button[data-sport='football'] { --sport-edge: var(--football); --result-ink: var(--football-ink); }
+#sugg li button[data-sport='nba'] { --sport-edge: var(--nba); --result-ink: var(--nba-ink); }
+#sugg li button .nm {
+  flex: 1;
+  min-width: 0;
+}
+#sugg li button mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
 }
 #sugg li button .tag {
   font-family: var(--mono);
   font-size: 9px;
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--result-ink, var(--ink-soft));
   flex: none;
 }
-#sugg li button:hover,
-#sugg li button:focus-visible,
+/* The other sport's names stay pickable but step back: a footballer offered
+   for an NBA cell is a misclick waiting to cost a guess. */
+#sugg li button.off {
+  opacity: 0.45;
+}
+#sugg li button .enter {
+  display: none;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 2px 5px;
+  border-radius: 3px;
+  flex: none;
+}
+/* Which name Enter will place, marked plainly. */
 #sugg li button[aria-selected='true'] {
-  background: var(--paper-lite);
+  background: var(--card);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1.5px var(--card-edge);
+  border-bottom-color: transparent;
   outline: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  #sugg li button[aria-selected='true'] .enter {
+    display: inline;
+  }
+}
+#sugg li button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
 }
 
 .hint {
   font-family: var(--mono);
   font-size: 10px;
   color: var(--ink-soft);
-  padding: 10px 2px 0;
-  letter-spacing: 0.06em;
+  padding: 10px 0 0;
+  letter-spacing: 0.04em;
   margin: 0;
 }
-
-/* One line under the picker prompt spelling out what each heading accepts, so
-   the answer is visible at the moment of guessing rather than one tap away. */
-.qualify {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  line-height: 1.5;
-  letter-spacing: 0.04em;
-  color: var(--ink-soft);
-  margin: 7px 0 0;
-  padding-left: 9px;
-  border-left: 2px solid var(--rule);
+.hint[hidden] {
+  display: none;
 }
-.qualify b {
+
+.drawer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.drawer-foot b {
   color: var(--ink);
+  font-size: 11px;
+}
+.pips {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.pips i.gone {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--perforation);
+}
+
+/* The cell being answered: outlined in its sport's colour, previewing the
+   name a pick would place. */
+.cell.aim {
+  border: 2px solid var(--sport, var(--ink));
+  background: var(--card);
+  box-shadow: 0 0 0 4px var(--aim-glow, rgba(22, 17, 15, 0.12));
+}
+[data-sport='football'] { --aim-glow: rgba(31, 138, 99, 0.22); }
+[data-sport='nba'] { --aim-glow: rgba(226, 113, 29, 0.22); }
+.cell.aim .plus {
+  display: none;
+}
+.ghost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+}
+.ghost-first {
+  font-size: clamp(9.5px, 2.8vw, 12px);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.ghost-first:empty {
+  display: none;
+}
+.ghost-last {
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-size: clamp(11px, 3.4vw, 14px);
+  line-height: 1.02;
+  color: var(--ink-soft);
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.ghost.has .ghost-last {
+  color: var(--ink);
+  opacity: 0.6;
+}
+.ghost-hint {
+  font-family: var(--mono);
+  font-size: 8px;
   font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sport-ink, var(--ink-soft));
+  margin-top: 2px;
+}
+.cell.aim.miss {
+  border-color: var(--miss);
+}
+.cell.aim.miss .ghost-hint {
+  color: var(--miss);
 }
 
 .info .info-title {

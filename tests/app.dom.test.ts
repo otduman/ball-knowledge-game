@@ -109,6 +109,64 @@ describe('the board boots', () => {
     expect(missed?.textContent).toContain('Not a fit');
   });
 
+  it('opens the guess drawer inside the ticket that was tapped', () => {
+    start(DAY_ONE);
+    cells()[0]?.click();
+
+    const drawer = document.getElementById('sheet')!;
+    const ticket = drawer.closest('.ticket');
+    expect(ticket).not.toBeNull();
+    expect(ticket?.classList.contains('open')).toBe(true);
+    expect(ticket?.textContent).toContain(board.rows[0]!.label);
+    expect(document.getElementById('board')?.classList.contains('picking')).toBe(true);
+    expect(document.querySelector('#board .cell.aim')).toBe(cells()[0]);
+  });
+
+  it('keeps the ticket open after a wrong guess and closes it on a right one', () => {
+    start(DAY_ONE);
+    const row = board.rows[0]!;
+    const col = board.cols[0]!;
+    const wrong = poolFor(row, board.cols[1]!).find((a) => !poolFor(row, col).includes(a))!;
+
+    cells()[0]?.click();
+    type(wrong.name);
+    options().find((o) => o.textContent?.includes(wrong.name))?.click();
+
+    const drawer = document.getElementById('sheet') as HTMLElement;
+    expect(drawer.hidden).toBe(false);
+    expect(drawer.closest('.ticket.open')).not.toBeNull();
+    expect(document.getElementById('guess-count')?.textContent).toContain(String(STARTING_GUESSES - 1));
+
+    const right = poolFor(row, col)[0]!;
+    type(right.name);
+    options().find((o) => o.textContent?.includes(right.name))?.click();
+
+    expect(drawer.hidden).toBe(true);
+    expect(document.querySelector('#board .ticket.open')).toBeNull();
+    expect(document.querySelectorAll('#board .cell.solved')).toHaveLength(1);
+  });
+
+  it('folds the ticket on Escape and hands focus back to the cell', () => {
+    start(DAY_ONE);
+    cells()[1]?.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    expect((document.getElementById('sheet') as HTMLElement).hidden).toBe(true);
+    expect(document.querySelector('#board .ticket.open')).toBeNull();
+    expect(document.activeElement).toBe(cells()[1]);
+  });
+
+  it("lists the column's own sport first", () => {
+    start(DAY_ONE);
+    // NBA column; "luka" matches footballers and NBA players alike.
+    cells()[1]?.click();
+    type('luka');
+    const sports = options().map((o) => o.dataset.sport);
+    expect(sports.length).toBeGreaterThan(1);
+    const firstOther = sports.findIndex((s) => s !== 'nba');
+    if (firstOther >= 0) expect(sports.slice(firstOther).every((s) => s !== 'nba')).toBe(true);
+  });
+
   it('colours each answer by its sport and marks a cleared row', () => {
     start(DAY_ONE);
     fillRow(1);

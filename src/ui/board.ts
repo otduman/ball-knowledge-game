@@ -27,6 +27,11 @@ export interface BoardView {
    */
   missCell: string;
   revealed: boolean;
+  /**
+   * The cell whose ticket is open for guessing, as a `rowId|colId` key, or ''.
+   * That ticket unfolds the guess drawer and the rest of the board steps back.
+   */
+  openCell: string;
 }
 
 /**
@@ -144,19 +149,61 @@ function deadCellNode(example: Athlete | undefined, rowLabel: string, colLabel: 
   return button;
 }
 
-function openCellNode(rowLabel: string, colLabel: string, missed: boolean, onOpen: () => void): HTMLButtonElement {
+function openCellNode(
+  rowLabel: string,
+  colLabel: string,
+  missed: boolean,
+  aimed: boolean,
+  onOpen: () => void,
+): HTMLButtonElement {
   const button = el('button', {
-    className: missed ? 'cell miss' : 'cell',
+    className: `cell${missed ? ' miss' : ''}${aimed ? ' aim' : ''}`,
     attrs: {
       type: 'button',
       'aria-label': `Name an athlete from ${rowLabel} in ${colLabel}.`,
     },
   });
   button.append(el('span', { className: 'plus', text: '+', attrs: { 'aria-hidden': 'true' } }));
-  // The shake says "no"; the words say what kind of no, without a trip to the toast.
-  if (missed) button.append(el('span', { className: 'nofit', text: 'Not a fit' }));
+  if (aimed) {
+    // While the ticket is open the cell previews the name a pick would place,
+    // so the answer is seen in its slot before a guess is spent on it.
+    const ghost = el('span', { className: 'ghost', attrs: { 'aria-hidden': 'true' } });
+    ghost.append(
+      el('span', { className: 'ghost-first' }),
+      el('span', { className: 'ghost-last', text: 'Type a name' }),
+      el('span', { className: 'ghost-hint', text: missed ? 'Not a fit' : colLabel }),
+    );
+    button.append(ghost);
+  } else if (missed) {
+    // The shake says "no"; the words say what kind of no, without a trip to the toast.
+    button.append(el('span', { className: 'nofit', text: 'Not a fit' }));
+  }
   button.addEventListener('click', onOpen);
   return button;
+}
+
+/**
+ * Shows `athlete` in the open cell's preview, or the empty prompt when there
+ * is nothing to place. `hint` is the small line under the name.
+ */
+export function previewInCell(container: HTMLElement, athlete: Athlete | undefined, hint: string): void {
+  const ghost = container.querySelector('.cell.aim .ghost');
+  if (!ghost) return;
+  const first = ghost.querySelector('.ghost-first');
+  const last = ghost.querySelector('.ghost-last');
+  const note = ghost.querySelector('.ghost-hint');
+  if (!first || !last || !note) return;
+  ghost.classList.toggle('has', Boolean(athlete));
+  if (!athlete) {
+    first.textContent = '';
+    last.textContent = 'Type a name';
+    return;
+  }
+  const parts = athlete.name.split(' ');
+  first.textContent = parts.length > 1 ? parts.slice(0, -1).join(' ') : '';
+  last.textContent = parts[parts.length - 1] ?? athlete.name;
+  note.textContent = hint;
+  ghost.closest('.cell')?.classList.remove('miss');
 }
 
 /**
@@ -210,8 +257,9 @@ function headingNode(
 }
 
 export function renderBoard(container: HTMLElement, view: BoardView, handlers: BoardHandlers): void {
-  const { board, solved, openRows, openingRow, missCell, revealed } = view;
+  const { board, solved, openRows, openingRow, missCell, revealed, openCell } = view;
   clear(container);
+  container.classList.toggle('picking', openCell !== '');
   const columns = `repeat(${board.cols.length}, minmax(0, 1fr))`;
 
   const colhead = el('div', { className: 'colhead' });
@@ -230,6 +278,9 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
     const ticket = el('div', { className: 'ticket' });
     if (depth === openingRow) ticket.classList.add('opening');
     if (board.cols.every((col) => solved[cellKey(row.id, col.id)])) ticket.classList.add('done');
+    if (openCell && board.cols.some((col) => cellKey(row.id, col.id) === openCell)) {
+      ticket.classList.add('open');
+    }
 
     const body = el('div', { className: 'ticket-body' });
     body.append(headingNode(row, 'rowhead', 'lbl', handlers, ROW_TAG[row.group]));
@@ -253,12 +304,13 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
         node = deadCellNode(example, row.label, col.label);
       }
       if (!node) {
-        node = openCellNode(row.label, col.label, key === missCell, () =>
+        node = openCellNode(row.label, col.label, key === missCell, key === openCell, () =>
           handlers.onOpenCell(row.id, col.id),
         );
       }
 
       node.dataset.sport = sportOf(col);
+      node.dataset.key = key;
       cells.append(node);
     }
 

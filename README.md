@@ -21,7 +21,7 @@ score; rarity is the tiebreaker.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 98 tests
+npm test           # 102 tests
 npm run build      # typecheck, then bundle to dist/
 ```
 
@@ -225,6 +225,27 @@ the streak land in sequence.
 All of it sits behind one `prefers-reduced-motion` guard, and the score
 count-up checks that query itself rather than ticking silently under a
 `transition: none`.
+
+### Guessing happens inside the ticket
+
+Tapping a cell used to slide a sheet up over the board, with the question in
+10px grey capitals and every result looking alike whatever its sport. Now the
+ticket itself opens: a second perforation tears across under its cells and the
+search unfolds below it, so the question, the other half of the row and the
+answer being chosen sit together. The rest of the board fades back, and the
+open ticket scrolls to the top of the screen, leaving room for a phone keyboard.
+
+The tapped cell previews the name a pick would place before a guess is spent
+on it. Results carry their sport's colour, the column's own sport comes first,
+and the other sport's names fade without becoming unpickable. A wrong guess
+leaves the ticket open with the failed name selected, ready to be typed over;
+a right one folds it and the card lands. The guesses left are counted in the
+drawer as dots, where the player is looking, rather than only in the bar the
+drawer would otherwise cover.
+
+The drawer is a single element owned by [picker.ts](src/ui/picker.ts). The board
+re-renders from scratch on every guess, so the picker parks it on `<body>` when
+closed and the app moves it back into the open ticket after each render.
 
 ### The picker confirms a name, it does not supply one
 
