@@ -75,7 +75,7 @@ export class Picker {
   open(request: PickerRequest, host: HTMLElement): void {
     this.request = request;
 
-    this.prompt.textContent = `Name a ${request.colLabel} athlete for ${request.rowLabel}.`;
+    this.prompt.textContent = `Name a ${request.colLabel} athlete: ${request.rowLabel}.`;
     clear(this.qualify);
     this.qualify.append(el('b', { text: request.colLabel }), ` · ${request.rowHint}`);
 

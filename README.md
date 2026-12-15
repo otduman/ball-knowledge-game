@@ -1,16 +1,16 @@
 # Ball Knowledge
 
 A daily football and basketball board that opens one row at a time. Two columns,
-five rows: name an athlete who fits both, fill the row, and the next one opens
-beneath it — narrower than the one above.
+five rows: name an athlete for each sport, fill the row, and the next one opens
+beneath it, narrower than the one above.
 
 ```
-                     FOOTBALL   NBA
-BORN 1980S              +        +    1/5   173 / 134 answers
-FORMER YUGOSLAVIA       +        +    2/5    33 / 44
-AT THE BACK · AFRICA    +        +    3/5    15 / 24
-SOUTHERN CONE · DUAL    +        +    4/5    14 / 10
-UKRAINE                 +        +    5/5    11 / 6
+                     FOOTBALL                     NBA                     answers
+HOLDS THE BACK       Keeper or defender           Center                  284 / 221
+GIANTS               Played for Tottenham         Played for the Nets      64 / 86
+BIG CLUB, BIG PRIZE  Chelsea + Champions League   Mavericks + All-Star     56 / 45
+CLUB AND DECADE      Barcelona, born in 1970s     Celtics, born in 1970s   21 / 17
+SWITCHED SIDES       Juventus + PSG               Heat + Raptors           10 / 11
 ```
 
 Twelve guesses for the whole board, right or wrong. How far down you get is the
@@ -21,12 +21,12 @@ score; rarity is the tiebreaker.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 102 tests
+npm test           # 125 tests
 npm run build      # typecheck, then bundle to dist/
 ```
 
 The build output is a static site with no backend — the whole game, database
-included, is ~65 KB gzipped.
+included, is ~85 KB gzipped.
 
 ### Why Vite 6 and not 8
 
@@ -68,16 +68,58 @@ Sadio Mane|Senegal|30|Sadio Mané
 cell. Rarity score is `100 - pop`, so an obvious pick is worth ~45 and a deep cut
 ~97. A malformed row throws at module load rather than disappearing silently.
 
-Current database: **1374 athletes** — 811 football, 563 NBA, and nothing else.
-UFC, Formula 1 and tennis were removed: 763 athletes and 40% of the shipped data
-that no board could ever reach on a two-column game. The bundle fell from 79 KB
-to 65 KB gzipped in the same commit that added 260 players.
+Current database: **1629 athletes**, 924 football and 705 NBA. The last 260 were
+added by comparing the roster with the most famous players missing from it, since
+refusing a correct answer is the worst mistake this game can make.
 
-### Rows
+### Themed rows: one theme, a question per sport
+
+The hard rows used to be hard because the answers were obscure. "Ukraine" has
+twelve footballers here, and a casual fan of the big clubs knows one or two.
+A question that both sports share and that stays narrow is nearly always about
+geography or spelling: only three were left for the last row, all spelling.
+
+So a row now has one theme and each sport gets its own question about it. The
+narrow rows are hard because you must connect two things you already know.
+
+| theme | football | NBA |
+|---|---|---|
+| Giants | Played for Liverpool | Played for the Bulls |
+| The prize | Won the Ballon d'Or | Won MVP |
+| Winners | World Cup winner, born in the 1980s | All-Star, born in the 1980s |
+| Club and decade | Man Utd, born in the 1990s | Heat, born in the 1990s |
+| Big club, big prize | Barcelona + World Cup winner | Lakers + Olympic gold |
+| Switched sides | Real Madrid + Man Utd | Heat + Cavaliers |
+
+The fifteen clubs, eighteen teams and their prizes are listed in
+[career.ts](src/data/career.ts), and the themes are in
+[themes.ts](src/engine/themes.ts). "Barcelona + World Cup winner" means the
+player did both at some point, not together, and the info panel says so.
+
+**Every question needs famous answers.** Five on rows 1-3 and three on rows 4-5.
+Famous means among the 150 athletes of that sport with the most Wikipedia
+languages, and for the NBA also an All-Star; without that, role players from
+abroad count as famous. Anyone else who fits is still a correct answer, and
+scores more.
+
+**What a board may hold:**
+
+- Rows 4 and 5 are always themed, and so is at least one of rows 1-3.
+- Each theme, club and prize appears at most once.
+- No cell gives away another: in neither column may one question contain another.
+- At most one spelling row, only on rows 1-3, and on about half of the boards.
+- No question returns within a week. Even weeks are drawn on their own and odd
+  weeks around both neighbours, so any day's board can be built without chaining
+  back to day one. If nothing fresh fits, the board is redrawn; a repeat is the
+  last resort, about one question in 4,000.
+
+### Shared rows
+
+These ask both sports the same thing, and live on rows 1-3.
 
 | group | examples |
 |---|---|
-| **Blend — two conditions at once** | Former Yugoslavia · 1990s, Runs the play · Africa, 1980s · Dual national |
+| **Blend — two conditions at once** | Up front · 1990s, Runs the play · Africa, 1980s · Dual national |
 | **Country cluster** | Former Yugoslavia, Former Soviet Union, Baltic states, West Africa |
 | Role — the same job in both sports | Plays up front, Runs the play, Holds the back |
 | Region | Africa, Eastern Europe, Asia & Oceania |
@@ -99,10 +141,15 @@ contain a heading no board can use.
 **Clusters group countries the way the two sports actually talk about them.**
 "Western Europe" is a cartographer's bucket; "the former Yugoslavia" is a thing
 fans of both games have opinions about, and it is one of the very few groupings
-deep on both sides of this board — 33 footballers against 44 NBA players. The
-former Soviet Union is 35 and 33, the Baltic states 16 and 16. These are
+deep on both sides of this board — 38 footballers against 50 NBA players. The
+former Soviet Union is 40 and 38, the Baltic states 16 and 20. These are
 hand-written rather than generated, because the whole point is that a person
 decided these countries belong together.
+
+**A surname is the last word of the name, whole.** Gilgeous-Alexander is a G,
+"Porter Jr" is a P, and Son Heung-min is an S. Splitting on hyphens once filed
+Caldwell-Pope under P and refused him for C. Family-name-first players are listed
+by hand in [categories.ts](src/engine/categories.ts).
 
 Every cluster names its members under the heading, and so does every region: a
 grouping whose membership you have to guess is worse than no grouping. The lists
@@ -114,8 +161,7 @@ four players between them, hiding Serbia, Croatia and Ukraine.
 **Blends are what stopped the board being a spelling test.** A blend asks two
 conditions at once ("from the former Yugoslavia *and* born in the nineties"),
 which is a different and harder act than either alone. They are a declared
-product of places, periods, roles and citizenship: 89 are viable, spread across
-all five rows and the largest group on the board. Only pairings that read as one
+product of places, periods, roles and citizenship. Only pairings that read as one
 question are generated — a place and an era is a person you can picture, a
 surname letter and a citizenship count is two questions stapled together. A
 blend is a strict subset of both its parents, so a nesting check keeps
@@ -134,8 +180,8 @@ fetch, and filtered to a vocabulary on the way in because P413 is not confined
 to the sport an athlete is filed under: Michael Jordan carries `outfielder`.
 
 On their own the three roles are broad enough for row one and nothing else —
-279 forwards in football, 166 in the NBA — so blending is what carries them
-down the board. "At the back · Eastern Europe" is 24 and 40.
+331 forwards in football, 319 in the NBA — so blending is what carries them
+down the board.
 
 ### Cut after playing rather than measuring
 
@@ -262,13 +308,13 @@ such player" and the guess gets abandoned.
 [levels.ts](src/engine/levels.ts) defines each row as a pool window. What makes
 a row hard is the **ceiling** on how many answers a cell accepts, not the floor:
 
-| row | window | candidates |
-|---|---|---|
-| 1 | 32-300 | 63 |
-| 2 | 22-110 | 81 |
-| 3 | 14-65 | 81 |
-| 4 | 9-32 | 71 |
-| 5 | 6-22 | 78 |
+| row | answers per cell | famous answers | shared questions | themed, football / NBA |
+|---|---|---|---|---|
+| 1 | 38-300 | 5+ | 20 + 27 spelling | 27 / 33 |
+| 2 | 26-110 | 5+ | 12 + 29 spelling | 48 / 53 |
+| 3 | 16-65 | 5+ | 5 + 16 spelling | 55 / 60 |
+| 4 | 10-32 | 3+ | not used | 77 / 121 |
+| 5 | 6-22 | 3+ | not used | 81 / 131 |
 
 A ceiling rather than a floor because two columns of football and basketball —
 the two deepest rosters in the game — are *easier* than a five-sport 3x3, not
@@ -282,15 +328,14 @@ tighter than the row above rather than trusting the bands to arrange it. That is
 the promise the row numbers make, so it is a test rather than a convention.
 
 Rows are drawn one per window from a seeded shuffle, not enumerated as whole
-boards: the product of six windows is far too large to enumerate and there is
-nothing to enumerate *for*, since the rows are chosen independently. The
-consequence is that two distant days can collide by chance — the guarantee that
-holds, and that the tests assert, is no repeat within any month and at least 360
-distinct boards a year.
+boards: the product of five windows is far too large to enumerate. When the rows
+picked so far leave nothing for the next one, the board is redrawn from the next
+seed, which is just as repeatable.
 
 ## Enrichment pipeline
 
 ```bash
+npx vite-node scripts/resolve-people.ts    # after a roster change: tie each athlete to an article
 npx vite-node scripts/enrich-roster.ts     # regenerate src/data/enrichment.json
 npx vite-node scripts/check-enrichment.ts  # spot-check known values
 npx vite-node scripts/row-viability.ts     # pool size for every row x column
@@ -306,72 +351,60 @@ npx vite-node scripts/probe-axes.ts        # data coverage for candidate new axe
 npx vite-node scripts/probe-gender.ts      # women per sport (see its caveat)
 ```
 
-`enrichment.json` is **generated — do not hand-edit it**. It is committed so
-builds stay offline and reproducible, and only needs regenerating when the
-roster grows. Current coverage: **99% matched, 98% with a birth year, 99% with
-gender, 98% with Wikipedia reach, 97% with a birth city, 87% with height** — 23
-athletes out of 1885 remain unresolved and simply carry no decade or reach band.
+`enrichment.json` is **generated, so do not hand-edit it**. It is committed so
+builds stay offline and reproducible. Current coverage of the 1629 athletes:
+all have a birth year, 1627 a height, 1310 at least one listed club and 687 at
+least one prize. The rest never played for a listed club or won a listed prize.
 
-Positions (P413) read 55% across the whole database, which is the wrong number
-to look at: the other three rosters play neither football nor basketball. Across
-the two columns that are actually on the board it is **91% of footballers and
-95% of NBA players**, and a test asserts that floor because the role rows are
-the first family built on a fetched field that is not near-universal.
+**Step 1 decides who each athlete is.** [people.json](scripts/people.json) ties
+every athlete to one English Wikipedia article. A match must pass a sport check
+and a name check, and no two athletes may share an article. Matching on names
+alone had given Sergio Ramos the birth year 1941 and Harry Maguire 1928. The
+script keeps entries that still pass, so corrections by hand survive, and prints
+whatever it could not settle.
 
-The run also reports a **sport mismatch** list: names whose Wikidata entity plays
-a different sport from the roster file they sit in. This is the failure mode a
-roster addition actually has — a fabricated name fails to resolve at all and
-lands in `unmatched`, but a footballer filed under the NBA resolves perfectly and
-is then wrong in every cell. Treat it as advisory: P641 is inconsistently
-populated, so obvious footballers (Sergio Ramos, Rafael Marquez) and most F1 and
-UFC entries appear there too. It earned its keep by surfacing Satnam Singh, who
-was drafted but never played an NBA game and has been removed.
+**Step 2 looks everything up from that article.** Birth years, clubs and prizes
+come from Wikipedia categories, which are more complete than Wikidata: Wikidata
+missed 13 of 72 Lakers. Height, position, citizenship and language count come
+from Wikidata. Which category stands for which club or prize is set in
+[career-sources.ts](scripts/career-sources.ts), and the few prizes Wikipedia
+leaves out of its categories are in `HONOUR_FIXES` there.
 
-It runs in two passes. Pass 1 bulk-matches exact labels over SPARQL, which is
-fast and resolves most of the roster. Pass 2 sends the stragglers through the
-`wbsearchentities` API, which matches aliases and tolerates spelling drift —
-"Sam Stosur" is an alias of "Samantha Stosur", and Wikidata's label for Arda
-Güler begins with a Greek capital alpha, so exact matching can never hit it.
-Pass 2 alone took unmatched from 63 to 13.
+**To pick up transfers**, delete `.cache/wiki` and run step 2 again. Responses
+are cached there, and without deleting it the run reads the old ones. Wikimedia
+limits requests strictly, so a fresh run is slow on purpose.
 
-Four problems the script has to solve, each of which silently corrupts or loses
-data if skipped:
+Things that corrupt the data quietly if skipped:
 
-1. **Units.** `wdt:P2048` returns a bare number, so metres, centimetres and
-   inches are indistinguishable — Tacko Fall arrives as "93". Querying through
-   the statement node returns the unit, and a sanity gate drops anything outside
-   120–260 cm.
-2. **Ambiguity.** Labels are not unique: "Michael Jordan" matches the
-   basketballer *and* an English footballer. Candidates are scored on whether
-   their Wikidata sport matches ours, then on Wikipedia sitelink count. A test
-   asserts Jordan resolves to the 198 cm one.
-3. **Unicode.** Our roster stores "Luka Modric" ASCII-folded while Wikidata has
-   "Luka Modrić", and matching fails even on accented forms if one side is NFD
-   and the other NFC. Every label is normalised to NFC before querying.
-4. **Silent failure.** Network calls now throw and are retried instead of
-   returning empty. An earlier version swallowed errors, so one 502 dropped a
-   whole batch of 80 athletes and they resurfaced as "unmatched" — which looked
-   like a name problem and was not. Missing retries on the search API were also
-   why the unmatched count wobbled between runs.
+1. **Units.** `wdt:P2048` returns a bare number, so Tacko Fall arrives as "93".
+   Querying through the statement node returns the unit, and anything outside
+   120-260 cm is dropped.
+2. **Labels.** Wikidata is moving names from English into `mul`. Asking for
+   English alone returns nothing, without an error.
+3. **Errors that look like answers.** A busy Wikipedia search replies with
+   status 200 and an error in the body. Requests throw and retry rather than
+   return nothing.
 
 ## Data judgement calls
 
 Athletes are placed by the nationality they are publicly identified with, not
-birthplace: Embiid and Olajuwon in Africa, Adesanya under Nigeria, Chimaev under
-Sweden, Nico Rosberg in Western Europe on his German licence. Navratilova and
-Seles sit in North America, having won most of their majors as Americans, while
-Lendl stays with Czechoslovakia. Türkiye and the South Caucasus group with
-Eastern Europe, matching UEFA. All of it lives in one table.
+birthplace: Embiid and Olajuwon are in Africa. Türkiye and the South Caucasus
+group with Eastern Europe, matching UEFA. All of it lives in one table.
+
+A club counts if the player was there at any point, and women's sides count for
+their club. A franchise that moved keeps its earlier cities when it kept its
+name. The Thunder are the exception: Oklahoma City only, because nobody calls
+Gary Payton a Thunder player.
 
 ## Layout
 
 ```
 src/
-  data/         rosters, regions, sports, parser, generated enrichment
-  engine/       rng, categories, modes, pools, grid, game, scoring, search, storage, share
+  data/         rosters, regions, sports, clubs and prizes, parser, generated enrichment
+  engine/       rng, categories, themes, fame, levels, pools, grid, dive, scoring, search, storage, share
   ui/           board, picker sheet, results, app wiring
 scripts/        enrichment and data-analysis tools (not part of the build)
-tests/          data integrity, enrichment, grid feasibility, duel mode, game rules, search, DOM
+tests/          data integrity, enrichment, themes and a year of boards, game rules, search, DOM
 ```
 
 The engine has no DOM dependency and the UI holds no game rules.
@@ -384,10 +417,6 @@ board through actual clicks, catching markup drift a typecheck cannot.
   plus a `minPool` floor — both already fields on a mode, so the machinery
   exists. Early layers stay wide (regions and countries at 15+ answers a cell);
   later ones unlock the name-shape and origin rows and drop the floor to 4.
-- **Champion row.** "Won the sport's top prize", resolving per column — World
-  Cup for football, a Grand Slam for tennis, the drivers' title for F1. The row
-  label must resolve to the concrete trophy in the picker, or players will type
-  Cristiano Ronaldo (never a World Cup winner) and feel cheated.
 - **More sports.** The strongest remaining variety lever: going from 5 to 7
   columns takes column combinations from 10 to 35 and deepens every row at once.
 - **Women's row.** Gender is already collected (99%). Blocked on the NBA column

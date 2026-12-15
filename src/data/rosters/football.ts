@@ -179,7 +179,7 @@ Folarin Balogun|United States|4
 Sergino Dest|United States|4|Sergiño Dest
 Andres Guardado|Mexico|4|Andrés Guardado
 Santiago Gimenez|Mexico|4|Santiago Giménez
-Sophia Smith|United States|4
+Sophia Smith|United States|4|Sophia Wilson
 Trinity Rodman|United States|4
 Ricardo Pepi|United States|3
 Matt Turner|United States|3
@@ -653,7 +653,7 @@ Chris Waddle|England|2|Christopher Waddle
 Craig Bellamy|Wales|3
 Darren Fletcher|Scotland|3
 Denis Irwin|Ireland|3
-Denis Law|Scotland|4|The King
+Denis Law|Scotland|8|The King; Dennis Law
 Emile Heskey|England|4
 Gareth Barry|England|3
 Gary McAllister|Scotland|2
@@ -844,10 +844,124 @@ Willi Orban|Hungary|6
 # ---- legends and retired names ----
 Alessandro Nesta|Italy|14
 Claude Makelele|France|14
-Dennis Law|Scotland|8
 Franco Baresi|Italy|16
 Frank Rijkaard|Netherlands|14
 Kolo Toure|Ivory Coast|12
 
+# ---- Famous names that were missing (December 2026) ----
+Mario Balotelli|Italy|10
+Lukas Podolski|Germany|8
+Alfredo Di Stefano|Argentina|9|Alfredo Di Stéfano
+Lev Yashin|Russia|7
+Eric Cantona|France|12
+Ivan Rakitic|Croatia|7|Ivan Rakitić
+Jordi Alba|Spain|8
+Jerome Boateng|Germany|7|Jérôme Boateng
+Marco Reus|Germany|8
+Robinho|Brazil|7
+David Silva|Spain|9
+Sami Khedira|Germany|5
+Mario Mandzukic|Croatia|6|Mario Mandžukić
+Mats Hummels|Germany|7
+Juan Mata|Spain|6
+Pepe Reina|Spain|4
+Victor Valdes|Spain|5|Víctor Valdés
+Henrikh Mkhitaryan|Armenia|8
+Diego Costa|Spain|6
+David Luiz|Brazil|8
+Kevin Keegan|England|5
+Mario Gomez|Germany|5|Mario Gómez
+Arda Turan|Turkiye|7
+Paolo Rossi|Italy|5
+Klaas-Jan Huntelaar|Netherlands|4
+Nicolas Anelka|France|7
+Ashley Young|England|5
+Dani Carvajal|Spain|7
+Patrice Evra|France|9
+Eric Abidal|France|4
+Ronald Koeman|Netherlands|6
+Samuel Umtiti|France|4
+Dino Zoff|Italy|5
+Raul Albiol|Spain|3|Raúl Albiol
+Salvatore Schillaci|Italy|4|Toto Schillaci
+Luis Enrique|Spain|4
+Theo Walcott|England|6
+Jens Lehmann|Germany|5
+Julian Draxler|Germany|4
+Hulk|Brazil|6
+Giuseppe Meazza|Italy|4
+Per Mertesacker|Germany|5
+Rafael van der Vaart|Netherlands|5
+Samir Nasri|France|5
+Luke Shaw|England|6
+Oleg Blokhin|Ukraine|3
+Dirk Kuyt|Netherlands|5
+Cesar Azpilicueta|Spain|6|César Azpilicueta
+Mikel John Obi|Nigeria|9|John Obi Mikel
+Thiago Alcantara|Spain|7|Thiago; Thiago Alcântara
+Alberto Gilardino|Italy|3
+Jesus Navas|Spain|5|Jesús Navas
+Gennaro Gattuso|Italy|8|Rino Gattuso
+Shkodran Mustafi|Germany|3
+Karl-Heinz Rummenigge|Germany|6
+Divock Origi|Belgium|6
+Dele Alli|England|6
+Bacary Sagna|France|4
+Thomas Vermaelen|Belgium|4
+Santi Cazorla|Spain|6
+Danny Welbeck|England|5
+Joe Hart|England|7
+Willian|Brazil|6
+Fabio Coentrao|Portugal|4|Fábio Coentrão
+Ricardo Carvalho|Portugal|5
+Nacho|Spain|5|Nacho Fernandez
+James Milner|England|7
+Leighton Baines|England|4
+Fernandinho|Brazil|6
+Toby Alderweireld|Belgium|5
+Marouane Fellaini|Belgium|7
+Phil Jones|England|5
+Kevin-Prince Boateng|Ghana|7
+Timo Werner|Germany|6
+Oscar|Brazil|5
+Jack Wilshere|England|5
+Maxi Rodriguez|Argentina|4|Maxi Rodríguez
+Diego Milito|Argentina|6
+Kepa Arrizabalaga|Spain|5|Kepa
+Lucas Vazquez|Spain|4|Lucas Vázquez
+Benjamin Pavard|France|6
+Chris Smalling|England|4
+Adrien Rabiot|France|6
+Emre Can|Germany|5
+Blaise Matuidi|France|5
+Claudio Marchisio|Italy|5
+Fernando Llorente|Spain|4
+Thiago Motta|Italy|4
+Rivellino|Brazil|4|Rivelino
+Alexandre Pato|Brazil|6|Pato
+Andreas Brehme|Germany|4
+Jadon Sancho|England|8
+Bojan Krkic|Spain|4|Bojan; Bojan Krkić
+Pedro|Spain|6|Pedro Rodriguez
+Andrea Barzagli|Italy|4
+Marco Materazzi|Italy|8
+Gary Cahill|England|5
+Sulley Muntari|Ghana|6
+Mark van Bommel|Netherlands|4
+Lorenzo Insigne|Italy|5
+Ibrahim Afellay|Netherlands|3
+Giovanni van Bronckhorst|Netherlands|4
+Marcos Rojo|Argentina|4
+Pep Guardiola|Spain|8
+Carlo Ancelotti|Italy|6
+Antonio Conte|Italy|4
+Mikel Arteta|Spain|5
+Roberto Mancini|Italy|4
+Alvaro Arbeloa|Spain|4|Álvaro Arbeloa
+Edgar Davids|Netherlands|9
+Bobby Moore|England|7
+Jean-Pierre Papin|France|5
+Matthias Sammer|Germany|4
+Stanley Matthews|England|4
 `,
 );

@@ -15,9 +15,11 @@ import {
   MAX_DEPTH,
   MAX_ROWS_PER_GROUP,
   STARTING_GUESSES,
+  THEMED_FROM,
   TOTAL_CELLS,
 } from '../src/engine/levels';
 import { categoryPool, poolFor } from '../src/engine/pools';
+import { isThemed } from '../src/engine/themes';
 
 const DAY = 7;
 
@@ -77,8 +79,9 @@ describe('the board', () => {
     }
   });
 
-  it('has enough candidates at every depth to stay fresh', () => {
-    for (const level of LEVELS) {
+  it('has enough shared questions to stay fresh on every row that uses them', () => {
+    // Below this the rows are all themed; tests/themes.test.ts covers those.
+    for (const level of LEVELS.filter((l) => l.depth < THEMED_FROM)) {
       expect(rowsForLevel(level).length, `level ${level.depth}`).toBeGreaterThanOrEqual(10);
     }
   });
@@ -88,7 +91,7 @@ describe('the board', () => {
       const counts = new Map<string, number>();
       for (const row of buildBoard(day).rows) counts.set(row.group, (counts.get(row.group) ?? 0) + 1);
       for (const [group, n] of counts) {
-        expect(n, `day ${day} ${group}`).toBeLessThanOrEqual(MAX_ROWS_PER_GROUP + 1);
+        expect(n, `day ${day} ${group}`).toBeLessThanOrEqual(MAX_ROWS_PER_GROUP);
       }
       expect(counts.size, `day ${day}`).toBeGreaterThanOrEqual(3);
     }
@@ -117,10 +120,12 @@ describe('the board', () => {
     }
   });
 
-  it('only uses rows viable in both columns', () => {
+  it('only uses shared rows viable in both columns', () => {
     const viable = new Set(rowsForSports(COLUMN_SPORTS).map((r) => r.id));
     for (let day = 1; day <= 60; day++) {
-      for (const row of buildBoard(day).rows) expect(viable.has(row.id)).toBe(true);
+      for (const row of buildBoard(day).rows) {
+        if (!isThemed(row)) expect(viable.has(row.id), row.id).toBe(true);
+      }
     }
   });
 

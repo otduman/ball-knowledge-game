@@ -74,4 +74,10 @@ export interface Athlete {
    * records Michael Jordan as an outfielder.
    */
   positions?: string[];
+  /**
+   * Ids from `career.ts`. Only the clubs and honours the board asks about, so an
+   * absent field means "none of those", not "never had a club".
+   */
+  clubs?: string[];
+  honours?: string[];
 }

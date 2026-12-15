@@ -1,4 +1,4 @@
-import { categoryById } from '../engine/categories';
+import { questionIn } from '../engine/categories';
 import type { DiveState } from '../engine/dive';
 import { applyGuess, boardFor, cellKey, createDive, totalScore, usedAthleteIds } from '../engine/dive';
 import type { Board } from '../engine/grid';
@@ -59,7 +59,7 @@ export class App {
       {
         onOpenCell: (rowId, colId) => this.openCell(rowId, colId),
         onExplain: (categoryId) => {
-          const category = categoryById(categoryId);
+          const category = [...this.board.rows, ...this.board.cols].find((c) => c.id === categoryId);
           if (category) this.info.open(category);
         },
       },
@@ -111,9 +111,9 @@ export class App {
 
     this.picker.open(
       {
-        rowLabel: row.label,
+        rowLabel: questionIn(row, col).label,
         colLabel: col.label,
-        rowHint: row.hint,
+        rowHint: questionIn(row, col).hint,
         sport,
         exclude: usedAthleteIds(this.state),
         guessesLeft: this.state.guessesLeft,
@@ -223,7 +223,8 @@ export class App {
 
     const started = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - started) / 420);
+      // A frame's timestamp can predate `started`, which would count backwards.
+      const t = Math.min(1, Math.max(0, (now - started) / 420));
       // Ease out, so it lands softly rather than stopping dead.
       const eased = 1 - (1 - t) * (1 - t);
       node.textContent = String(Math.round(from + (target - from) * eased));

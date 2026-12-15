@@ -19,14 +19,14 @@ import { poolFor } from '../src/engine/pools';
 const entries = raw.entries as unknown as Record<string, unknown>;
 
 describe('enrichment data', () => {
-  it('stores every entry as an 8-field tuple of the right types', () => {
+  it('stores every entry as a 10-field tuple of the right types', () => {
     const malformed: string[] = [];
     for (const [id, value] of Object.entries(entries)) {
-      if (!Array.isArray(value) || value.length !== 8) {
+      if (!Array.isArray(value) || value.length !== 10) {
         malformed.push(`${id}: bad shape`);
         continue;
       }
-      const [height, year, gender, reach, citizenships, city, capital, positions] =
+      const [height, year, gender, reach, citizenships, city, capital, positions, clubs, honours] =
         value as unknown[];
       if (height !== null && typeof height !== 'number') malformed.push(`${id}: height`);
       if (year !== null && typeof year !== 'number') malformed.push(`${id}: year`);
@@ -39,6 +39,9 @@ describe('enrichment data', () => {
       if (capital !== 0 && capital !== 1) malformed.push(`${id}: capital`);
       if (positions !== null && (typeof positions !== 'string' || positions.length === 0)) {
         malformed.push(`${id}: positions`);
+      }
+      if ([clubs, honours].some((v) => v !== null && (typeof v !== 'string' || v.length === 0))) {
+        malformed.push(`${id}: career`);
       }
     }
     expect(malformed).toEqual([]);

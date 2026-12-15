@@ -138,7 +138,6 @@ Al Horford|Dominican Republic|5
 Zach Edey|Canada|5
 Andre Drummond|United States|4
 Dillon Brooks|Canada|4
-Lu Dort|Canada|4
 Bennedict Mathurin|Canada|4
 RJ Barrett|Canada|5
 Scoot Henderson|United States|3
@@ -342,7 +341,6 @@ Sean Marks|New Zealand|1
 # ---- Europe: NBA players by country ----
 Aleksej Pokusevski|Serbia|6
 Antonis Fotsis|Greece|4
-Constantin Popa|Romania|3
 Dan Gadzuric|Netherlands|8
 Darius Songaila|Lithuania|6
 Dzanan Musa|Bosnia and Herzegovina|6
@@ -367,7 +365,6 @@ Nick Calathes|Greece|8
 Nicolo Melli|Italy|5
 Nikoloz Tskitishvili|Georgia|5
 Pero Antic|North Macedonia|5
-Petteri Koponen|Finland|3
 Predrag Danilovic|Serbia|8
 Rasho Nesterovic|Slovenia|8
 Sarunas Jasikevicius|Lithuania|14
@@ -401,7 +398,7 @@ Jose Juan Barea|Puerto Rico|14|JJ Barea
 Kai Jones|Bahamas|4
 Kirk Penney|New Zealand|3
 Luc Longley|Australia|14
-Luguentz Dort|Canada|14
+Luguentz Dort|Canada|14|Lu Dort
 Mychal Thompson|Bahamas|10
 Obinna Ekezie|Nigeria|3
 Pablo Prigioni|Argentina|7
@@ -563,7 +560,6 @@ Adem Bona|Nigeria|4
 Al-Farouq Aminu|Nigeria|6
 Angel Delgado|Dominican Republic|3
 Ariel Hukporti|Germany|3
-Arturas Karnisovas|Lithuania|4
 Axel Toupane|France|3
 Bruno Fernando|Angola|4
 Chimezie Metu|Nigeria|4
@@ -599,5 +595,152 @@ Tristan da Silva|Germany|5
 Tyler Dorsey|Greece|4
 Zeljko Rebraca|Serbia|4
 
+# ---- Famous names that were missing (December 2026) ----
+Jeremy Lin|United States|10
+Rajon Rondo|United States|9
+Andre Iguodala|United States|10
+Steve Kerr|United States|10
+Lamar Odom|United States|7
+Lenny Wilkens|United States|3
+George Mikan|United States|6
+Bob Pettit|United States|4
+Tayshaun Prince|United States|4
+Deron Williams|United States|5
+Tyson Chandler|United States|5
+Muggsy Bogues|United States|7
+Carlos Boozer|United States|5
+Mike Bibby|United States|5
+Doc Rivers|United States|3
+JaVale McGee|United States|5
+Elton Brand|United States|5
+Lonzo Ball|United States|6
+Nate Robinson|United States|5
+Jason Richardson|United States|4
+Gerald Wallace|United States|3
+Brandon Roy|United States|5
+DeAndre Jordan|United States|6
+Greg Oden|United States|5
+Jermaine O'Neal|United States|5
+DeMarcus Cousins|United States|7
+Isaiah Thomas|United States|6
+Shareef Abdur-Rahim|United States|4
+Harrison Barnes|United States|4
+John Wall|United States|8
+Bill Bradley|United States|2
+Shawn Bradley|United States|4
+Kemba Walker|United States|6
+Eric Gordon|United States|4
+Robert Horry|United States|7
+Ron Harper|United States|4
+Christian Laettner|United States|4
+Danny Granger|United States|3
+Kyle Korver|United States|5
+Jason Terry|United States|5
+Andrew Bynum|United States|5
+Jameer Nelson|United States|3
+Jeff Green|United States|4
+Richard Jefferson|United States|4
+JJ Redick|United States|5
+Dolph Schayes|United States|2
+Danny Green|United States|5
+D'Angelo Russell|United States|6
+Mario Chalmers|United States|4
+Rashard Lewis|United States|4
+Nate Thurmond|United States|3
+Michael Beasley|United States|4
+Trevor Ariza|United States|4
+Jamal Crawford|United States|6
+Shane Battier|United States|4
+Jo Jo White|United States|3
+Horace Grant|United States|5
+Brandon Jennings|United States|4
+Chris Andersen|United States|4|Birdman
+Kirk Hinrich|United States|3
+JR Smith|United States|7
+Zach Randolph|United States|5
+Kwame Brown|United States|5
+Glen Davis|United States|3|Big Baby Davis
+Taj Gibson|United States|3
+Mark Eaton|United States|3
+Caron Butler|United States|3
+Mike Miller|United States|4
+Tony Allen|United States|4
+Patrick Beverley|United States|5
+Kenneth Faried|United States|3
+Kentavious Caldwell-Pope|United States|4|KCP
+Mahmoud Abdul-Rauf|United States|3|Chris Jackson
+David Lee|United States|3
+Kendrick Perkins|United States|4
+Monta Ellis|United States|5
+Derek Fisher|United States|6
+Adam Morrison|United States|3
+Mo Williams|United States|3
+Sam Cassell|United States|4
+Marcus Camby|United States|4
+Kenyon Martin|United States|4
+Steve Smith|United States|3
+Udonis Haslem|United States|4
+Mike Conley|United States|6
+Tobias Harris|United States|5
+Vin Baker|United States|3
+Raymond Felton|United States|3
+Cooper Flagg|United States|9
+KC Jones|United States|2
+Paul Millsap|United States|4
+Iman Shumpert|United States|3
+Walt Bellamy|United States|2
+Alex Caruso|United States|6
+Fred VanVleet|United States|6
+Jerami Grant|United States|4
+Seth Curry|United States|5
+Jerry Stackhouse|United States|5
+Michael Finley|United States|4
+Spud Webb|United States|5
+Tim Hardaway Jr|United States|4
+Jeff Teague|United States|3
+Tyreke Evans|United States|3
+Jason Williams|United States|6|White Chocolate
+Bill Sharman|United States|2
+Dave DeBusschere|United States|3
+Jimmer Fredette|United States|4
+Avery Bradley|United States|3
+Kyle Kuzma|United States|6
+Jordan Poole|United States|6
+Darius Garland|United States|6
+Lou Williams|United States|5
+Bronny James|United States|8
+Dan Majerle|United States|4
+Shaun Livingston|United States|4
+Ralph Sampson|United States|4
+Otto Porter Jr|United States|3
+Bruce Bowen|United States|4
+AC Green|United States|3
+Nick Young|United States|5|Swaggy P
+Lance Stephenson|United States|5
+Matt Barnes|United States|3
+Nick Van Exel|United States|4
+Byron Scott|United States|3
+Luke Walton|United States|3
+Tom Heinsohn|United States|3
+David Thompson|United States|2
+Malcolm Brogdon|United States|3
+Markelle Fultz|United States|4
+Hassan Whiteside|United States|4
+Jabari Parker|United States|3
+Dell Curry|United States|3
+Devin Harris|United States|3
+PJ Tucker|United States|3
+Tyronn Lue|United States|3
+Phil Jackson|United States|6
+Pat Riley|United States|4
+Danny Manning|United States|3
+Brad Daugherty|United States|3
+Glenn Robinson|United States|3
+Derrick Coleman|United States|3
+Joe Smith|United States|2
+Cedric Maxwell|United States|2
+Reggie Jackson|United States|3
+Dino Radja|Croatia|5|Dino Rađa
+Chris Kaman|Germany|3
 `,
 );

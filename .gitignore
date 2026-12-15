@@ -11,3 +11,4 @@ coverage/
 
 # Brainstorm mockups (visual companion)
 .superpowers/
+.cache/

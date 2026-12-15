@@ -19,6 +19,11 @@ export interface Level {
    * list.
    */
   maxPool: number;
+  /**
+   * And at least this many answers a casual fan has heard of, in each sport.
+   * The ceiling alone makes a row hard by making its answers obscure.
+   */
+  minFamous: number;
 }
 
 /**
@@ -39,11 +44,11 @@ export interface Level {
  * above it rather than trusting the bands to do it.
  */
 export const LEVELS: readonly Level[] = [
-  { depth: 1, minPool: 32, maxPool: 300 },
-  { depth: 2, minPool: 22, maxPool: 110 },
-  { depth: 3, minPool: 14, maxPool: 65 },
-  { depth: 4, minPool: 9, maxPool: 32 },
-  { depth: 5, minPool: 6, maxPool: 22 },
+  { depth: 1, minPool: 38, maxPool: 300, minFamous: 5 },
+  { depth: 2, minPool: 26, maxPool: 110, minFamous: 5 },
+  { depth: 3, minPool: 16, maxPool: 65, minFamous: 5 },
+  { depth: 4, minPool: 10, maxPool: 32, minFamous: 3 },
+  { depth: 5, minPool: 6, maxPool: 22, minFamous: 3 },
 ];
 
 export const MAX_DEPTH = LEVELS.length;
@@ -67,5 +72,14 @@ export const TOTAL_CELLS = MAX_DEPTH * COLUMN_SPORTS.length;
  */
 export const STARTING_GUESSES = TOTAL_CELLS + 2;
 
-/** Rows from one group beyond this are rejected, so a board is not all letters. */
-export const MAX_ROWS_PER_GROUP = 2;
+/** Each kind of question, and each theme, appears at most once on a board. */
+export const MAX_ROWS_PER_GROUP = 1;
+
+/**
+ * From this row down every row is themed. A question both sports share runs out
+ * of famous answers here: three were left for the last row, all about spelling.
+ */
+export const THEMED_FROM = 4;
+
+/** Share of boards allowed a spelling row, which works out near one row in ten. */
+export const SPELLING_BOARDS = 0.5;

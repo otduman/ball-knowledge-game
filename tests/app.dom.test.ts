@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { questionIn } from '../src/engine/categories';
 import { buildBoard } from '../src/engine/grid';
 import { MAX_DEPTH, STARTING_GUESSES } from '../src/engine/levels';
 import { poolFor } from '../src/engine/pools';
@@ -182,7 +183,9 @@ describe('the board boots', () => {
     start(DAY_ONE);
     cells()[0]?.click();
     expect((document.getElementById('sheet') as HTMLElement).hidden).toBe(false);
-    expect(document.getElementById('prompt')?.textContent).toContain(board.rows[0]!.label);
+    expect(document.getElementById('prompt')?.textContent).toContain(
+      questionIn(board.rows[0]!, board.cols[0]!).label,
+    );
 
     const answer = poolFor(board.rows[0]!, board.cols[0]!)[0]!;
     type(answer.name);
@@ -190,6 +193,38 @@ describe('the board boots', () => {
 
     expect(document.querySelectorAll('#board .cell.solved')).toHaveLength(1);
     expect(document.getElementById('left')?.textContent).toBe(String(STARTING_GUESSES - 1));
+  });
+});
+
+describe('themed rows', () => {
+  beforeEach(mount);
+
+  it('prints each sport its own question, in the cell, the drawer and the info panel', () => {
+    start(DAY_ONE);
+    const depth = board.rows.findIndex((r) => r.ask) + 1;
+    for (let d = 1; d < depth; d++) fillRow(d);
+
+    const row = board.rows[depth - 1]!;
+    const pair = cells().slice((depth - 1) * board.cols.length);
+    const asked = board.cols.map((col) => questionIn(row, col));
+    expect(pair.map((c) => c.querySelector('.ask')?.textContent)).toEqual(asked.map((q) => q.label));
+
+    pair[1]?.click();
+    expect(document.getElementById('qualify')?.textContent).toContain(asked[1]!.hint);
+
+    const headings = document.querySelectorAll<HTMLButtonElement>('#board .rowhead');
+    headings[depth - 1]?.click();
+    const body = document.getElementById('info-body')?.textContent;
+    for (const question of asked) expect(body).toContain(question.hint);
+  });
+
+  it('keeps the question on a cell once it is answered', () => {
+    start(DAY_ONE);
+    const depth = board.rows.findIndex((r) => r.ask) + 1;
+    for (let d = 1; d <= depth; d++) fillRow(d);
+    const solved = cells()[(depth - 1) * board.cols.length]!;
+    expect(solved.classList.contains('solved')).toBe(true);
+    expect(solved.textContent).toContain(questionIn(board.rows[depth - 1]!, board.cols[0]!).label);
   });
 });
 

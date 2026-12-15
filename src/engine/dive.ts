@@ -1,5 +1,6 @@
 import { athleteById } from '../data/rosters';
 import type { Athlete } from '../data/types';
+import { questionIn } from './categories';
 import type { Board } from './grid';
 import { buildBoard } from './grid';
 import { MAX_DEPTH, STARTING_GUESSES } from './levels';
@@ -148,7 +149,8 @@ export function applyGuess(
 }
 
 export interface MissedCell {
-  rowLabel: string;
+  /** The question as the cell put it, and the sport it was put to. */
+  question: string;
   colLabel: string;
   depth: number;
   /** How many names would have worked — the row's difficulty, made concrete. */
@@ -169,7 +171,7 @@ export function missedCells(board: Board, state: DiveState, perCell = 3): Missed
       const pool = poolFor(row, col);
       const offset = Math.min(Math.floor(pool.length / 4), Math.max(0, pool.length - perCell));
       out.push({
-        rowLabel: row.label,
+        question: questionIn(row, col).label,
         colLabel: col.label,
         depth,
         poolSize: pool.length,

@@ -1,66 +1,33 @@
 /**
- * Fetches birth year, height and gender for every athlete from Wikidata and
- * writes src/data/enrichment.json.
+ * Builds src/data/enrichment.json: biography, fame, positions, clubs and
+ * honours for every athlete.
  *
- * Run: npx vite-node scripts/enrich-roster.ts
+ * Run: npx vite-node scripts/resolve-people.ts   (after any roster change)
+ *      npx vite-node scripts/enrich-roster.ts
  *
- * The output is committed so builds stay offline and reproducible; this script
- * only needs re-running when the roster grows. Four problems it has to solve:
+ * The output is committed so builds stay offline and reproducible. Who each
+ * athlete *is* gets decided once, in resolve-people.ts; everything here is
+ * looked up from that article, so a namesake cannot slip in.
  *
- *  1. Units. `wdt:P2048` returns a bare number, so metres, centimetres and
- *     inches are indistinguishable — Tacko Fall comes back as "93". Going
- *     through the statement node (`psv:`) returns the unit alongside the value.
- *  2. Ambiguity. Labels are not unique: "Michael Jordan" matches the
- *     basketballer and an English footballer; "Sun Yue" matches a volleyball
- *     player, a curler and a poet. Candidates are scored on whether their P641
- *     (sport) matches ours, then on sitelink count.
- *  3. Unicode. Our roster stores "Luka Modric" ASCII-folded while Wikidata has
- *     "Luka Modrić", and matching fails even between two accented spellings if
- *     one side is NFD and the other NFC. Labels are normalised to NFC.
- *  4. Label drift. Wikidata's English label is often not the common name —
- *     "Dani Alves" is "Daniel Alves", "Gio Reyna" is "Giovanni Reyna". Exact
- *     matching misses these, so a second pass runs them through the fuzzy
- *     search API. This is deliberately not a hand-maintained override table:
- *     the roster keeps growing and the list would rot.
+ *  - Clubs, honours and birth years come from Wikipedia categories, which are
+ *    far more complete than Wikidata: Wikidata missed 13 of 72 Lakers.
+ *  - Heights go through the statement node (`psv:`) because `wdt:P2048` returns
+ *    a bare number, and Tacko Fall comes back as "93".
+ *  - Labels are asked for in "en,mul". Wikidata has been moving names out of
+ *    English into "mul", and asking for English alone quietly returns nothing.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { CLUBS, HONOURS } from '../src/data/career';
 import { ATHLETES } from '../src/data/rosters';
-import type { Athlete, SportId } from '../src/data/types';
+import { CLUB_SOURCES, HONOUR_FIXES, HONOUR_SOURCES } from './career-sources';
+import { birthYearOf } from './identity';
+import type { Binding, Page } from './wiki';
+import { pagesByTitle, sparql } from './wiki';
 
-const SPARQL = 'https://query.wikidata.org/sparql';
-const API = 'https://www.wikidata.org/w/api.php';
-const UA = 'BallKnowledgeGame/0.1 (roster enrichment)';
 const BATCH_SIZE = 80;
-const DELAY_MS = 900;
-
-/** Wikidata P641 "sport" values accepted as confirmation for each column. */
-const SPORT_QIDS: Record<SportId, string[]> = {
-  football: ['Q2736'],
-  nba: ['Q5372'],
-};
-
 const HEIGHT_MIN_CM = 120;
 const HEIGHT_MAX_CM = 260;
-const BIRTH_MIN_YEAR = 1900;
-const BIRTH_MAX_YEAR = 2012;
-
-interface Candidate {
-  qid: string;
-  heights: number[];
-  birthYear?: number;
-  gender?: 'f' | 'm';
-  sports: Set<string>;
-  sitelinks: number;
-}
-
-/** Extra facts fetched by QID once the right entity has been chosen. */
-interface Extras {
-  citizenships: number;
-  birthCity?: string;
-  bornInCapital: boolean;
-  positions: Set<string>;
-}
 
 /**
  * P413 values kept, lowercased. A vocabulary rather than "whatever comes back"
@@ -82,8 +49,6 @@ const POSITION_VOCABULARY: ReadonlySet<string> = new Set([
   'guard', 'swingman', 'point forward', 'combo guard', 'stretch four',
 ]);
 
-const nfc = (value: string): string => value.normalize('NFC');
-
 function toCentimetres(amount: number, unit: string): number | undefined {
   const cm =
     unit === 'metre' ? amount * 100 :
@@ -93,266 +58,88 @@ function toCentimetres(amount: number, unit: string): number | undefined {
   return cm >= HEIGHT_MIN_CM && cm <= HEIGHT_MAX_CM ? Math.round(cm) : undefined;
 }
 
-/**
- * Throws rather than returning [] on failure. An earlier version swallowed
- * errors, so a single 502 silently dropped a whole batch of 80 athletes and
- * they surfaced later as "unmatched" — which looked like a name problem and
- * was not. Callers retry; anything still failing is reported loudly.
- */
-async function sparql(query: string): Promise<Array<Record<string, { value: string }>>> {
-  const url = `${SPARQL}?format=json&query=${encodeURIComponent(query)}`;
-  let lastError = 'unknown';
-
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    try {
-      const res = await fetch(url, {
-        headers: { Accept: 'application/sparql-results+json', 'User-Agent': UA },
-      });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          results: { bindings: Array<Record<string, { value: string }>> };
-        };
-        return data.results.bindings;
-      }
-      lastError = `HTTP ${res.status}`;
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
-    }
-    await new Promise((r) => setTimeout(r, DELAY_MS * attempt * 2));
-  }
-  throw new Error(`SPARQL failed after 5 attempts: ${lastError}`);
+interface Facts {
+  heights: number[];
+  birthYears: number[];
+  gender?: 'f' | 'm';
+  sitelinks: number;
+  citizenships: Set<string>;
+  countries: Set<string>;
+  birthCity?: string;
+  bornInCapital: boolean;
+  positions: Set<string>;
 }
 
-const CLAIMS = `
-  OPTIONAL { ?item p:P2048/psv:P2048 [ wikibase:quantityAmount ?amount ; wikibase:quantityUnit ?unit ] }
-  OPTIONAL { ?item wdt:P569 ?dob }
-  OPTIONAL { ?item wdt:P21 ?gender }
-  OPTIONAL { ?item wdt:P641 ?sport }
-  OPTIONAL { ?item wikibase:sitelinks ?sitelinks }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }`;
+const LABELS = 'SERVICE wikibase:label { bd:serviceParam wikibase:language "en,mul". }';
 
-function absorb(into: Map<string, Candidate>, row: Record<string, { value: string }>, qid: string): void {
-  const candidate: Candidate = into.get(qid) ?? {
-    qid,
-    heights: [],
-    sports: new Set<string>(),
-    sitelinks: 0,
+/**
+ * One property per query rather than one query with every OPTIONAL: the rows of
+ * a combined query multiply together, and a player with four positions and
+ * three citizenships came back dozens of times over.
+ *
+ * Two traps in the birthplace query, both found by measurement. Capitals must
+ * be derived country-first (P36), because P1376 counts historic capitals and
+ * claims New York City is one. And the country must be a sovereign state, or
+ * Manchester counts as the capital of Greater Manchester.
+ */
+async function factsFor(qids: string[]): Promise<Map<string, Facts>> {
+  const out = new Map<string, Facts>(
+    qids.map((q) => [
+      q,
+      { heights: [], birthYears: [], sitelinks: 0, citizenships: new Set(), countries: new Set(), bornInCapital: false, positions: new Set() },
+    ]),
+  );
+  const ask = async (name: string, select: string, where: string, take: (f: Facts, row: Binding) => void) => {
+    for (let i = 0; i < qids.length; i += BATCH_SIZE) {
+      const values = qids.slice(i, i + BATCH_SIZE).map((q) => `wd:${q}`).join(' ');
+      const rows = await sparql(`SELECT ?item ${select} WHERE { VALUES ?item { ${values} } ${where} ${LABELS} }`);
+      for (const row of rows) {
+        const facts = out.get(row.item?.value.split('/').pop() ?? '');
+        if (facts) take(facts, row);
+      }
+    }
+    console.log(`  ${name} done`);
   };
 
-  if (row.amount) {
-    const cm = toCentimetres(Number(row.amount.value), row.unitLabel?.value ?? '');
-    if (cm && !candidate.heights.includes(cm)) candidate.heights.push(cm);
-  }
-  if (row.dob) {
-    const year = Number(row.dob.value.slice(0, 4));
-    if (year >= BIRTH_MIN_YEAR && year <= BIRTH_MAX_YEAR) candidate.birthYear = year;
-  }
-  if (row.genderLabel) {
-    const g = row.genderLabel.value;
-    if (g === 'female') candidate.gender = 'f';
-    else if (g === 'male') candidate.gender = 'm';
-  }
-  if (row.sport) candidate.sports.add(row.sport.value.split('/').pop() ?? '');
-  if (row.sitelinks) candidate.sitelinks = Math.max(candidate.sitelinks, Number(row.sitelinks.value));
-
-  into.set(qid, candidate);
-}
-
-/** Pass 1: bulk exact-label lookup. Cheap and resolves the large majority. */
-async function fetchByLabels(labels: string[]): Promise<Map<string, Map<string, Candidate>>> {
-  const byLabel = new Map<string, Map<string, Candidate>>();
-
-  async function runBatch(batch: string[]): Promise<void> {
-    const values = batch.map((l) => `${JSON.stringify(l)}@en`).join(' ');
-    const rows = await sparql(`
-SELECT ?label ?item ?amount ?unitLabel ?dob ?genderLabel ?sport ?sitelinks WHERE {
-  VALUES ?label { ${values} }
-  ?item rdfs:label ?label .
-  ?item wdt:P31 wd:Q5 .${CLAIMS}
-}`);
-
-    for (const row of rows) {
-      const label = row.label?.value;
-      const qid = row.item?.value.split('/').pop();
-      if (!label || !qid) continue;
-      const perLabel = byLabel.get(label) ?? new Map<string, Candidate>();
-      absorb(perLabel, row, qid);
-      byLabel.set(label, perLabel);
-    }
-  }
-
-  const failed: string[][] = [];
-  for (let i = 0; i < labels.length; i += BATCH_SIZE) {
-    const batch = labels.slice(i, i + BATCH_SIZE);
-    try {
-      await runBatch(batch);
-    } catch {
-      failed.push(batch);
-    }
-    process.stdout.write(`  pass 1: ${Math.min(i + BATCH_SIZE, labels.length)}/${labels.length}\r`);
-    await new Promise((r) => setTimeout(r, DELAY_MS));
-  }
-  console.log('');
-
-  // Retry failures in smaller slices — a batch usually fails on size or a
-  // transient 502, and both clear up when it is split.
-  if (failed.length > 0) {
-    const retry = failed.flat();
-    console.log(`  pass 1: retrying ${retry.length} labels from ${failed.length} failed batch(es)`);
-    for (let i = 0; i < retry.length; i += 20) {
-      try {
-        await runBatch(retry.slice(i, i + 20));
-      } catch (err) {
-        console.error(`  !! permanently failed: ${err instanceof Error ? err.message : err}`);
-      }
-      await new Promise((r) => setTimeout(r, DELAY_MS));
-    }
-  }
-
-  return byLabel;
-}
-
-/** Pass 2: fuzzy search for the stragglers whose Wikidata label differs. */
-/**
- * The search API is the reliable resolver: it matches labels *and* aliases
- * ("Sam Stosur" is an alias of "Samantha Stosur") and tolerates spelling drift.
- * Exact `rdfs:label` matching in pass 1 misses these — it even misses
- * "Wilt Chamberlain", whose label is exactly that.
- *
- * Retries matter here. Without them a transient failure silently drops the
- * athlete, which showed up as the unmatched count wobbling between runs.
- */
-async function searchQids(name: string): Promise<string[]> {
-  const url = `${API}?action=wbsearchentities&format=json&type=item&language=en&limit=8&search=${encodeURIComponent(name)}`;
-  for (let attempt = 1; attempt <= 4; attempt++) {
-    try {
-      const res = await fetch(url, { headers: { 'User-Agent': UA } });
-      if (res.ok) {
-        const data = (await res.json()) as { search?: Array<{ id: string }> };
-        return (data.search ?? []).map((s) => s.id);
-      }
-    } catch {
-      // fall through to the backoff below
-    }
-    await new Promise((r) => setTimeout(r, 500 * attempt * attempt));
-  }
-  console.error(`  !! search failed for ${name}`);
-  return [];
-}
-
-async function fetchByQids(qids: string[]): Promise<Map<string, Candidate>> {
-  const out = new Map<string, Candidate>();
-  for (let i = 0; i < qids.length; i += BATCH_SIZE) {
-    const values = qids.slice(i, i + BATCH_SIZE).map((q) => `wd:${q}`).join(' ');
-    try {
-      const rows = await sparql(`
-SELECT ?item ?amount ?unitLabel ?dob ?genderLabel ?sport ?sitelinks WHERE {
-  VALUES ?item { ${values} }
-  ?item wdt:P31 wd:Q5 .${CLAIMS}
-}`);
-      for (const row of rows) {
-        const qid = row.item?.value.split('/').pop();
-        if (qid) absorb(out, row, qid);
-      }
-    } catch (err) {
-      console.error(`  !! qid batch failed: ${err instanceof Error ? err.message : err}`);
-    }
-    await new Promise((r) => setTimeout(r, DELAY_MS));
-  }
+  await ask('height', '?amount ?unitLabel',
+    '?item p:P2048/psv:P2048 [ wikibase:quantityAmount ?amount ; wikibase:quantityUnit ?unit ] .',
+    (f, r) => {
+      const cm = toCentimetres(Number(r.amount?.value), r.unitLabel?.value ?? '');
+      if (cm && !f.heights.includes(cm)) f.heights.push(cm);
+    });
+  await ask('birth, gender, reach', '?dob ?gender ?links',
+    'OPTIONAL { ?item wdt:P569 ?dob } OPTIONAL { ?item wdt:P21 ?gender } OPTIONAL { ?item wikibase:sitelinks ?links }',
+    (f, r) => {
+      const year = Number(r.dob?.value.slice(0, 4));
+      if (year > 1900) f.birthYears.push(year);
+      const gender = r.gender?.value.split('/').pop();
+      if (gender === 'Q6581072') f.gender = 'f';
+      if (gender === 'Q6581097') f.gender = 'm';
+      f.sitelinks = Math.max(f.sitelinks, Number(r.links?.value ?? 0));
+    });
+  await ask('citizenship', '?cit ?citLabel',
+    '?item wdt:P27 ?cit . FILTER NOT EXISTS { ?cit wdt:P576 ?dissolved }',
+    (f, r) => {
+      if (r.cit) f.citizenships.add(r.cit.value);
+      if (r.citLabel) f.countries.add(r.citLabel.value);
+    });
+  await ask('represents', '?forLabel', '?item wdt:P1532 ?for .', (f, r) => {
+    if (r.forLabel) f.countries.add(r.forLabel.value);
+  });
+  await ask('birthplace', '?city ?cityLabel ?capitalOf',
+    `?item wdt:P19 ?city . OPTIONAL { ?capitalOf wdt:P36 ?city . ?capitalOf wdt:P31/wdt:P279* wd:Q3624078 .
+      FILTER NOT EXISTS { ?capitalOf wdt:P576 ?dissolved } }`,
+    (f, r) => {
+      // Unlabelled items come back as bare QIDs; they are useless as a key.
+      const city = r.cityLabel?.value;
+      if (city && !f.birthCity && !/^Q\d+$/.test(city)) f.birthCity = city;
+      if (r.capitalOf) f.bornInCapital = true;
+    });
+  await ask('position', '?posLabel', '?item wdt:P413 ?pos .', (f, r) => {
+    const pos = r.posLabel?.value.toLowerCase().trim() ?? '';
+    if (POSITION_VOCABULARY.has(pos)) f.positions.add(pos);
+  });
   return out;
-}
-
-/**
- * Pass 3: facts that only make sense once the right entity is known, fetched by
- * QID so there is no homonym risk left to handle.
- *
- * Two traps here, both found by measurement:
- *  - Capitals must be derived country-first (`?country wdt:P36 ?city`), never
- *    city-first via P1376 "capital of". P1376 counts historic and sub-national
- *    capitals, which inflates the hit rate from 10% to 65% and cheerfully
- *    asserts that New York City is a capital of the United States.
- *    Country-first is necessary but NOT sufficient: P36 also belongs to
- *    regions, provinces and counties, so `?capitalOf` must additionally be a
- *    sovereign state. Without that constraint 68% of footballers read as
- *    capital-born, because Manchester is the capital of Greater Manchester.
- *  - Defunct states inflate citizenship counts — Vlade Divac lists three
- *    flavours of Yugoslavia — so anything with a dissolution date is excluded.
- */
-async function fetchExtras(qids: string[]): Promise<Map<string, Extras>> {
-  const out = new Map<string, Extras>();
-
-  for (let i = 0; i < qids.length; i += BATCH_SIZE) {
-    const values = qids.slice(i, i + BATCH_SIZE).map((q) => `wd:${q}`).join(' ');
-    try {
-      const rows = await sparql(`
-SELECT ?item ?cit ?cityLabel ?capitalOf ?posLabel WHERE {
-  VALUES ?item { ${values} }
-  OPTIONAL {
-    ?item wdt:P27 ?cit .
-    FILTER NOT EXISTS { ?cit wdt:P576 ?citDissolved }
-  }
-  OPTIONAL { ?item wdt:P19 ?city }
-  OPTIONAL {
-    ?item wdt:P19 ?bornCity .
-    ?capitalOf wdt:P36 ?bornCity .
-    ?capitalOf wdt:P31/wdt:P279* wd:Q3624078 .
-    FILTER NOT EXISTS { ?capitalOf wdt:P576 ?dissolved }
-  }
-  OPTIONAL { ?item wdt:P413 ?pos }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
-}`);
-
-      const citizenships = new Map<string, Set<string>>();
-      for (const row of rows) {
-        const qid = row.item?.value.split('/').pop();
-        if (!qid) continue;
-        const entry = out.get(qid) ?? {
-          citizenships: 0,
-          bornInCapital: false,
-          positions: new Set<string>(),
-        };
-        if (row.posLabel) {
-          const pos = row.posLabel.value.toLowerCase().trim();
-          if (POSITION_VOCABULARY.has(pos)) entry.positions.add(pos);
-        }
-        if (row.cit) {
-          const set = citizenships.get(qid) ?? new Set<string>();
-          set.add(row.cit.value);
-          citizenships.set(qid, set);
-          entry.citizenships = set.size;
-        }
-        if (row.cityLabel && !entry.birthCity) {
-          const city = row.cityLabel.value;
-          // Unlabelled items come back as bare QIDs; they are useless as a key.
-          if (!/^Q\d+$/.test(city)) entry.birthCity = city;
-        }
-        if (row.capitalOf) entry.bornInCapital = true;
-        out.set(qid, entry);
-      }
-    } catch (err) {
-      console.error(`  !! extras batch failed: ${err instanceof Error ? err.message : err}`);
-    }
-    process.stdout.write(`  pass 3: ${Math.min(i + BATCH_SIZE, qids.length)}/${qids.length}\r`);
-    await new Promise((r) => setTimeout(r, DELAY_MS));
-  }
-  console.log('');
-  return out;
-}
-
-/**
- * Picks between entities sharing a name. A confirmed sport match always wins;
- * otherwise the better-known entity (more Wikipedia sitelinks) does. Without
- * the sport check, "Sun Yue" resolves to a female volleyball player.
- */
-function choose(candidates: Candidate[], sport: SportId): Candidate | undefined {
-  return candidates
-    .map((c) => ({ c, match: sportMatches(c, sport) ? 1 : 0 }))
-    .sort((a, b) => b.match - a.match || b.c.sitelinks - a.c.sitelinks)[0]?.c;
-}
-
-function sportMatches(candidate: Candidate, sport: SportId): boolean {
-  const accepted = SPORT_QIDS[sport];
-  return [...candidate.sports].some((s) => accepted.includes(s));
 }
 
 /** Conflicting height statements: take the median rather than whichever arrived first. */
@@ -362,170 +149,88 @@ function medianHeight(heights: number[]): number | null {
   return sorted[Math.floor((sorted.length - 1) / 2)] as number;
 }
 
+function idsFrom(page: Page, sport: string, defs: ReadonlyArray<{ id: string; sport: string }>, sources: Record<string, string[]>, extra: string[] = []): string | null {
+  const have = new Set(page.categories);
+  const ids = defs.filter((d) => d.sport === sport && (extra.includes(d.id) || (sources[d.id] ?? []).some((c) => have.has(c)))).map((d) => d.id);
+  return ids.length > 0 ? ids.join('/') : null;
+}
+
+/** Ours -> any of Wikidata's. Only names that differ need a line. */
+const COUNTRY_NAMES: Record<string, string[]> = {
+  England: ['United Kingdom'], Scotland: ['United Kingdom'], Wales: ['United Kingdom'],
+  'Northern Ireland': ['United Kingdom', 'Ireland'], Ireland: ['Republic of Ireland'],
+  Turkiye: ['Turkey', 'Türkiye'], 'United States': ['United States of America', 'United States'],
+  China: ["People's Republic of China"], 'DR Congo': ['Democratic Republic of the Congo'],
+  Congo: ['Republic of the Congo'], Netherlands: ['Kingdom of the Netherlands'], Denmark: ['Kingdom of Denmark'],
+  'Czech Republic': ['Czechia'], 'Ivory Coast': ["Côte d'Ivoire"],
+  Bahamas: ['The Bahamas'], Gambia: ['The Gambia'], Curacao: ['Curaçao', 'Kingdom of the Netherlands'],
+};
+
+type Entry = [
+  number | null, number | null, string | null, number | null, number | null,
+  string | null, 0 | 1, string | null, string | null, string | null,
+];
+
 async function main(): Promise<void> {
-  const labelToAthletes = new Map<string, Athlete[]>();
-  for (const athlete of ATHLETES) {
-    for (const form of [athlete.name, ...athlete.aliases]) {
-      const key = nfc(form);
-      labelToAthletes.set(key, [...(labelToAthletes.get(key) ?? []), athlete]);
-    }
+  const people = JSON.parse(readFileSync('scripts/people.json', 'utf8')) as Record<string, string>;
+  const lost = ATHLETES.filter((a) => !people[a.id]);
+  if (lost.length > 0) {
+    throw new Error(`run resolve-people.ts first; no article for ${lost.map((a) => a.id).join(', ')}`);
   }
-
-  const labels = [...labelToAthletes.keys()];
-  console.log(`pass 1: exact labels — ${labels.length} labels for ${ATHLETES.length} athletes`);
-  const byLabel = await fetchByLabels(labels);
-
-  const candidatesFor = (athlete: Athlete): Candidate[] => {
-    const found: Candidate[] = [];
-    for (const form of [athlete.name, ...athlete.aliases]) {
-      const perLabel = byLabel.get(nfc(form));
-      if (perLabel) found.push(...perLabel.values());
-    }
-    return found;
+  const pages = await pagesByTitle(ATHLETES.map((a) => people[a.id] as string));
+  const pageOf = (id: string): Page => {
+    const page = pages.get(people[id] as string);
+    if (!page?.qid) throw new Error(`no Wikidata item for ${id} (${people[id]})`);
+    return page;
   };
+  const facts = await factsFor([...new Set(ATHLETES.map((a) => pageOf(a.id).qid as string))]);
 
-  const stragglers = ATHLETES.filter((a) => candidatesFor(a).length === 0);
-  console.log(`pass 2: fuzzy search — ${stragglers.length} unmatched`);
-
-  const searchHits = new Map<string, string[]>();
-  const allQids = new Set<string>();
-  for (const [index, athlete] of stragglers.entries()) {
-    const qids = await searchQids(athlete.name);
-    searchHits.set(athlete.id, qids);
-    for (const q of qids) allQids.add(q);
-    process.stdout.write(`  pass 2: ${index + 1}/${stragglers.length}\r`);
-    await new Promise((r) => setTimeout(r, 350));
-  }
-  console.log('');
-
-  const byQid = await fetchByQids([...allQids]);
-
-  // Resolve the winning entity for every athlete first, so pass 3 only fetches
-  // facts for entities we have actually committed to.
-  const chosen = new Map<string, Candidate>();
-  const unmatched: string[] = [];
-  const wrongSport: string[] = [];
-  for (const athlete of ATHLETES) {
-    let pool = candidatesFor(athlete);
-    if (pool.length === 0) {
-      pool = (searchHits.get(athlete.id) ?? [])
-        .map((q) => byQid.get(q))
-        .filter((c): c is Candidate => c !== undefined);
-    }
-    if (pool.length === 0) {
-      unmatched.push(`${athlete.name} (${athlete.sport})`);
-      continue;
-    }
-    const best = choose(pool, athlete.sport);
-    if (best) chosen.set(athlete.id, best);
-    // A name that resolves to a real person playing a different sport is the
-    // failure mode roster additions actually have: fabrications fail to resolve
-    // at all, but a footballer filed under the NBA resolves perfectly and is
-    // then wrong in every cell.
-    //
-    // ADVISORY, not a verdict. P641 is inconsistently populated — plenty of
-    // obvious footballers (Sergio Ramos, Rafael Marquez) carry a value outside
-    // SPORT_QIDS, and most F1 and UFC entries do too. Treat a name here as
-    // worth checking by hand, not as proof. It earned its keep by surfacing
-    // Satnam Singh, who was drafted but never played an NBA game.
-    if (best && best.sports.size > 0 && !sportMatches(best, athlete.sport)) {
-      wrongSport.push(`${athlete.name} (${athlete.sport})`);
-    }
-  }
-
-  console.log(`pass 3: extra facts for ${chosen.size} resolved entities`);
-  const extras = await fetchExtras([...new Set([...chosen.values()].map((c) => c.qid))]);
-
-  /**
-   * athleteId ->
-   *   [heightCm, birthYear, gender, wikipediaLanguages, citizenships, birthCity, bornInCapital]
-   */
-  type Entry = [
-    number | null,
-    number | null,
-    string | null,
-    number | null,
-    number | null,
-    string | null,
-    0 | 1,
-    string | null,
-  ];
   const entries: Record<string, Entry> = {};
-  let heights = 0;
-  let births = 0;
-  let genders = 0;
-  let reach = 0;
-  let cities = 0;
-  let duals = 0;
-  let placed = 0;
-
+  const check: string[] = [];
   for (const athlete of ATHLETES) {
-    const best = chosen.get(athlete.id);
-    if (!best) continue;
-
-    const extra = extras.get(best.qid);
-    const height = medianHeight(best.heights);
-    const birthYear = best.birthYear ?? null;
-    const gender = best.gender ?? null;
-    // Sitelinks = how many language Wikipedias carry an article. A free,
-    // stable proxy for global fame, and already fetched for disambiguation.
-    const sitelinks = best.sitelinks > 0 ? best.sitelinks : null;
-    const citizenships = extra?.citizenships && extra.citizenships > 0 ? extra.citizenships : null;
-    const birthCity = extra?.birthCity ?? null;
-    const bornInCapital: 0 | 1 = extra?.bornInCapital ? 1 : 0;
-    const positions = extra && extra.positions.size > 0 ? [...extra.positions].sort().join('/') : null;
-
-    if (
-      height === null && birthYear === null && gender === null &&
-      sitelinks === null && citizenships === null && birthCity === null && positions === null
-    ) continue;
-
-    if (height !== null) heights++;
-    if (birthYear !== null) births++;
-    if (gender !== null) genders++;
-    if (sitelinks !== null) reach++;
-    if (birthCity !== null) cities++;
-    if (citizenships !== null && citizenships > 1) duals++;
-    if (positions !== null) placed++;
-
+    const page = pageOf(athlete.id);
+    const f = facts.get(page.qid as string) as Facts;
+    const year = birthYearOf(page);
+    const other = f.birthYears[0];
+    if (year && other && !f.birthYears.includes(year)) check.push(`${athlete.name}: born ${year} on Wikipedia, ${other} on Wikidata`);
+    const names = [athlete.country, ...(COUNTRY_NAMES[athlete.country] ?? [])];
+    if (f.countries.size > 0 && !names.some((n) => f.countries.has(n))) {
+      check.push(`${athlete.name}: listed under ${athlete.country}, but ${page.title} is ${[...f.countries].join(', ')}`);
+    }
     entries[athlete.id] = [
-      height, birthYear, gender, sitelinks, citizenships, birthCity, bornInCapital, positions,
+      medianHeight(f.heights),
+      year ?? other ?? null,
+      f.gender ?? null,
+      f.sitelinks || null,
+      f.citizenships.size || null,
+      f.birthCity ?? null,
+      f.bornInCapital ? 1 : 0,
+      f.positions.size > 0 ? [...f.positions].sort().join('/') : null,
+      idsFrom(page, athlete.sport, CLUBS, CLUB_SOURCES),
+      idsFrom(page, athlete.sport, HONOURS, HONOUR_SOURCES, HONOUR_FIXES[athlete.id]),
     ];
   }
 
-  const pct = (n: number) => `${Math.round((100 * n) / ATHLETES.length)}%`;
+  const count = (index: number) => Object.values(entries).filter((e) => e[index] !== null).length;
   const output = {
     $schema:
-      'athleteId -> [heightCm, birthYear, gender "f"|"m", wikipediaLanguages, citizenships, birthCity, bornInCapital 0|1, positions "a/b"] — null where unknown',
-    source:
-      'Wikidata (P2048 height, P569 birth, P21 gender, sitelinks, P27 citizenship, P19 birthplace, P36 capital-of-country, P413 position)',
+      'athleteId -> [heightCm, birthYear, gender "f"|"m", wikipediaLanguages, citizenships, birthCity, bornInCapital 0|1, positions "a/b", clubs "a/b", honours "a/b"] — null where unknown',
+    source: 'Wikipedia categories (birth year, clubs, honours) and Wikidata (the rest)',
     athletes: ATHLETES.length,
-    withHeight: heights,
-    withBirthYear: births,
-    withGender: genders,
-    withReach: reach,
-    withBirthCity: cities,
-    withDualNationality: duals,
-    withPosition: placed,
+    withHeight: count(0),
+    withBirthYear: count(1),
+    withGender: count(2),
     entries,
   };
+  writeFileSync(resolve(process.cwd(), 'src/data/enrichment.json'), `${JSON.stringify(output)}\n`, 'utf8');
 
-  const target = resolve(process.cwd(), 'src/data/enrichment.json');
-  writeFileSync(target, `${JSON.stringify(output, null, 0)}\n`, 'utf8');
-
-  console.log(`matched      : ${Object.keys(entries).length} (${pct(Object.keys(entries).length)})`);
-  console.log(`with height  : ${heights} (${pct(heights)})`);
-  console.log(`with birth yr: ${births} (${pct(births)})`);
-  console.log(`with gender  : ${genders} (${pct(genders)})`);
-  console.log(`with reach   : ${reach} (${pct(reach)})`);
-  console.log(`with city    : ${cities} (${pct(cities)})`);
-  console.log(`dual nationals: ${duals} (${pct(duals)})`);
-  console.log(`with position: ${placed} (${pct(placed)})`);
-  console.log(`unmatched    : ${unmatched.length}${unmatched.length ? ` — ${unmatched.slice(0, 10).join(', ')}` : ''}`);
-  console.log(
-    `wrong sport  : ${wrongSport.length}${wrongSport.length ? ` — ${wrongSport.slice(0, 20).join(', ')}` : ''}`,
+  ['height', 'birth year', 'gender', 'reach', 'citizenship', 'birth city', '', 'position', 'a listed club', 'an honour'].forEach(
+    (label, i) => label && console.log(`with ${label}: ${count(i)}/${ATHLETES.length}`),
   );
-  console.log(`wrote ${target}`);
+  for (const [kind, index, defs] of [['club', 8, CLUBS], ['honour', 9, HONOURS]] as const) {
+    console.log(`${kind}s:`, defs.map((d) => `${d.label} ${Object.entries(entries).filter(([id, e]) => id.startsWith(d.sport) && (e[index] ?? '').split('/').includes(d.id)).length}`).join(', '));
+  }
+  console.log(`\nworth a look (${check.length}):\n  ${check.join('\n  ')}`);
 }
 
 main().catch((err) => {

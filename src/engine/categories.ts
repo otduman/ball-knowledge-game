@@ -2,7 +2,36 @@ import { COUNTRY_REGION, REGIONS, regionById } from '../data/regions';
 import { ATHLETES } from '../data/rosters';
 import { SPORTS } from '../data/sports';
 import type { Athlete, SportId } from '../data/types';
-import { tokens } from '../util/text';
+import { normalize } from '../util/text';
+
+/** Name parts, kept: dozens of spelling rows each ask for every athlete's. */
+const NAME_PARTS = new Map<string, string[]>();
+
+/** Generational suffixes are not family names: "Porter Jr" is a P, not a J. */
+const SUFFIXES = new Set(['jr', 'sr', 'ii', 'iii', 'iv']);
+
+/** Known by family name first, so their first word is the surname. */
+const FAMILY_FIRST = new Set([
+  'Son Heung-min', 'Park Ji-sung', 'Kim Min-jae', 'Lee Kang-in', 'Hwang Hee-chan', 'Cha Bum-kun',
+  'Ki Sung-yueng', 'Ha Seung-jin', 'Wu Lei', 'Hao Haidong', 'Zheng Zhi', 'Fan Zhiyi', 'Li Tie',
+  'Sun Jihai', 'Yao Ming', 'Yi Jianlian', 'Zhou Qi', 'Wang Zhizhi', 'Sun Yue', 'Cui Yongxi',
+]);
+
+/**
+ * The words of a name, given name first and family name last. Split on spaces
+ * only: "Gilgeous-Alexander" and "O'Neal" are one family name each, and a fan
+ * asked for a surname starting with G is right to say Gilgeous-Alexander.
+ */
+export function nameParts(name: string): string[] {
+  let parts = NAME_PARTS.get(name);
+  if (!parts) {
+    parts = name.split(/\s+/).map(normalize).filter(Boolean);
+    if (parts.length > 2 && SUFFIXES.has(parts[parts.length - 1] as string)) parts.pop();
+    if (FAMILY_FIRST.has(name)) parts.push(parts.shift() as string);
+    NAME_PARTS.set(name, parts);
+  }
+  return parts;
+}
 
 /** Which side of the board a category can appear on. */
 export type AxisId = 'row' | 'col';
@@ -23,7 +52,20 @@ export type CategoryGroup =
   | 'build'
   | 'blend'
   | 'role'
-  | 'cluster';
+  | 'cluster'
+  // Themed rows, built in themes.ts: one heading, a question per sport.
+  | 'giants'
+  | 'prize'
+  | 'winners'
+  | 'club-era'
+  | 'club-prize'
+  | 'switched';
+
+/** How one sport's cell puts a row's question. */
+export interface Ask {
+  label: string;
+  hint: string;
+}
 
 export interface Category {
   id: string;
@@ -46,7 +88,27 @@ export interface Category {
   explain: boolean;
   /** Compact form of `hint`, rendered under the heading when `explain`. */
   shortHint?: string;
+  /**
+   * Set when the two columns ask different things under one heading. Printed in
+   * the cells, because that is the question being answered; `label` is only the
+   * theme they have in common.
+   */
+  ask?: Record<SportId, Ask>;
+  /** Clubs and honours the row mentions; a board never uses one twice. */
+  parts?: readonly string[];
+  /** One key per question, when the two sports are asked different ones. */
+  keys?: readonly string[];
   matches(athlete: Athlete): boolean;
+}
+
+/** Names the questions a row asks, so a later board can avoid asking them again. */
+export function questionKeys(row: Category): readonly string[] {
+  return row.keys ?? [row.id];
+}
+
+/** What a cell is actually asking: the sport's own question, or the shared heading. */
+export function questionIn(row: Category, col: Category): Ask {
+  return row.ask?.[col.id.replace(/^sport:/, '') as SportId] ?? { label: row.label, hint: row.hint };
 }
 
 /** "Spain, Italy, Portugal +2" — the gutter cannot hold 22 country names. */
@@ -61,7 +123,7 @@ const MIN_POOL = MIN_ROW_POOL;
 const MIN_VIABLE_COLUMNS = 2;
 
 function surnameInitial(name: string): string {
-  const parts = tokens(name);
+  const parts = nameParts(name);
   return parts.length > 0 ? (parts[parts.length - 1] as string).charAt(0) : '';
 }
 
@@ -380,6 +442,21 @@ const ROLES: Array<{
   },
 ];
 
+const ROLE_ASK: Record<string, Record<SportId, Ask>> = {
+  attack: {
+    football: { label: 'Forward or striker', hint: 'A forward, striker or winger.' },
+    nba: { label: 'Small or power forward', hint: 'A small forward or a power forward.' },
+  },
+  playmake: {
+    football: { label: 'Midfielder', hint: 'A midfielder of any kind.' },
+    nba: { label: 'Point guard', hint: 'A point guard.' },
+  },
+  back: {
+    football: { label: 'Keeper or defender', hint: 'A goalkeeper or a defender of any kind.' },
+    nba: { label: 'Center', hint: 'A center.' },
+  },
+};
+
 const ROLE_HINT: Record<string, string> = {
   attack: 'A forward, striker or winger in football; a small or power forward in the NBA',
   playmake: 'A midfielder in football; a point guard in the NBA — the player the game runs through',
@@ -398,7 +475,7 @@ const ROLE_CANDIDATES: readonly Category[] = ROLES.map((role) => ({
   group: 'role' as const,
   hint: ROLE_HINT[role.id] as string,
   explain: true,
-  shortHint: role.gloss,
+  ask: ROLE_ASK[role.id] as Record<SportId, Ask>,
   matches: roleMatcher(role.any),
 }));
 
@@ -438,7 +515,7 @@ const GIVEN_NAME_CANDIDATES: readonly Category[] = [...'abcdefghijklmnopqrstuvwx
     group: 'letter' as const,
     hint: `First name starts with ${letter.toUpperCase()}`,
     explain: false,
-    matches: (athlete: Athlete) => (tokens(athlete.name)[0] ?? '').charAt(0) === letter,
+    matches: (athlete: Athlete) => (nameParts(athlete.name)[0] ?? '').charAt(0) === letter,
   }),
 );
 
@@ -457,7 +534,7 @@ const SURNAME_END_CANDIDATES: readonly Category[] = [...'abcdefghijklmnopqrstuvw
     hint: `Family name ends with ${letter.toUpperCase()}`,
     explain: false,
     matches: (athlete: Athlete) => {
-      const parts = tokens(athlete.name);
+      const parts = nameParts(athlete.name);
       return (parts[parts.length - 1] ?? '').endsWith(letter);
     },
   }),
@@ -482,7 +559,7 @@ const SURNAME_CONTAINS_CANDIDATES: readonly Category[] = [...CONTAINS_LETTERS].m
   hint: `Family name contains the letter ${letter.toUpperCase()} anywhere`,
   explain: false,
   matches: (athlete: Athlete) => {
-    const parts = tokens(athlete.name);
+    const parts = nameParts(athlete.name);
     return (parts[parts.length - 1] ?? '').includes(letter);
   },
 }));
@@ -585,14 +662,14 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     id: 'mononym',
     label: 'Known by one name',
     hint: 'Goes by a single name — Pele, Neymar, Marta',
-    matches: (a) => tokens(a.name).length === 1,
+    matches: (a) => nameParts(a.name).length === 1,
   },
   {
     id: 'alliterative',
     label: 'Same initials',
     hint: 'First name and family name start with the same letter',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       const first = parts[0]?.charAt(0);
       const last = parts[parts.length - 1]?.charAt(0);
       return parts.length > 1 && first !== undefined && first === last;
@@ -603,7 +680,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Short surname',
     hint: 'Family name is four letters or fewer',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       const last = parts[parts.length - 1];
       return parts.length > 1 && last !== undefined && last.length <= 4;
     },
@@ -613,7 +690,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Shared surname',
     hint: 'Another athlete in this game has the same family name',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       const last = parts[parts.length - 1];
       return last !== undefined && SHARED_SURNAMES.has(last);
     },
@@ -623,7 +700,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Double letter',
     hint: 'Family name contains the same letter twice in a row',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       const last = parts[parts.length - 1] ?? '';
       return /(.)\1/.test(last);
     },
@@ -633,7 +710,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Long surname',
     hint: 'Family name is ten letters or more',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       return parts.length > 1 && (parts[parts.length - 1] ?? '').length >= 10;
     },
   },
@@ -641,7 +718,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     id: 'three-part',
     label: 'Three-part name',
     hint: 'Goes by three or more names',
-    matches: (a) => tokens(a.name).length >= 3,
+    matches: (a) => nameParts(a.name).length >= 3,
   },
   {
     id: 'hyphenated',
@@ -654,7 +731,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Surname bookends',
     hint: 'Family name starts and ends with the same letter',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       const last = parts[parts.length - 1] ?? '';
       return last.length > 2 && last.charAt(0) === last.charAt(last.length - 1);
     },
@@ -664,7 +741,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Names same length',
     hint: 'First name and family name have the same number of letters',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       return parts.length > 1 && (parts[0] ?? '').length === (parts[parts.length - 1] ?? '').length;
     },
   },
@@ -673,7 +750,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     label: 'Surname starts on a vowel',
     hint: 'Family name begins with A, E, I, O or U',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       return /^[aeiou]/.test(parts[parts.length - 1] ?? '');
     },
   },
@@ -681,20 +758,20 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
     id: 'short-full',
     label: 'Short full name',
     hint: 'Whole name is fewer than eleven letters',
-    matches: (a) => tokens(a.name).join('').length < 11,
+    matches: (a) => nameParts(a.name).join('').length < 11,
   },
   {
     id: 'long-full',
     label: 'Long full name',
     hint: 'Whole name is twenty letters or more',
-    matches: (a) => tokens(a.name).join('').length >= 20,
+    matches: (a) => nameParts(a.name).join('').length >= 20,
   },
   {
     id: 'short-given',
     label: 'Short given name',
     hint: 'First name is three letters or fewer',
     matches: (a) => {
-      const parts = tokens(a.name);
+      const parts = nameParts(a.name);
       return parts.length > 1 && (parts[0] ?? '').length <= 3;
     },
   },
@@ -710,7 +787,7 @@ const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: A
 const SHARED_SURNAMES: ReadonlySet<string> = (() => {
   const counts = new Map<string, number>();
   for (const athlete of ATHLETES) {
-    const parts = tokens(athlete.name);
+    const parts = nameParts(athlete.name);
     if (parts.length < 2) continue;
     const last = parts[parts.length - 1] as string;
     counts.set(last, (counts.get(last) ?? 0) + 1);

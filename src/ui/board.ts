@@ -1,6 +1,7 @@
 import { athleteById } from '../data/rosters';
 import type { Athlete } from '../data/types';
 import type { Category, CategoryGroup } from '../engine/categories';
+import { questionIn } from '../engine/categories';
 import { cellKey } from '../engine/dive';
 import type { Board } from '../engine/grid';
 import { MAX_DEPTH } from '../engine/levels';
@@ -51,6 +52,12 @@ const ROW_TAG: Record<CategoryGroup, string> = {
   build: 'Height',
   role: 'Position',
   blend: 'Two at once',
+  giants: 'One club',
+  prize: 'Honours',
+  winners: 'Honours',
+  'club-era': 'Two at once',
+  'club-prize': 'Two at once',
+  switched: 'Two clubs',
   sport: '',
 };
 
@@ -85,13 +92,22 @@ export function softBreak(word: string): string {
 }
 
 /**
+ * A word's width in average capitals. The surname font is far from monospaced:
+ * a W or M takes about a third more room than other letters, which is enough to
+ * push "Westbrook" onto a second line if every letter counts as one.
+ */
+function runWidth(word: string): number {
+  return word.length + (word.match(/[mw]/gi)?.length ?? 0) * 0.4;
+}
+
+/**
  * A surname as a sized node. The type is fitted to the cell from the longest
  * unbreakable run of letters, so "Papastathopoulos" shrinks to fit on one line
  * instead of wrapping mid-word, while "Gilgeous-Alexander" keeps its size and
  * breaks at the hyphen.
  */
 function surnameNode(text: string): HTMLElement {
-  const longestRun = Math.max(...text.split(/[\s-]+/).map((part) => part.length));
+  const longestRun = Math.max(...text.split(/[\s-]+/).map(runWidth));
   const node = el('span', { className: 'surname', text: text.replace(/[^\s-]+/g, softBreak) });
   node.style.setProperty('--len', String(Math.max(longestRun, 7)));
   return node;
@@ -251,7 +267,7 @@ function headingNode(
   });
   if (tagNode) button.append(tagNode);
   button.append(label);
-  if (category.shortHint) button.append(el('span', { className: 'sub', text: category.shortHint }));
+  if (category.shortHint && !category.ask) button.append(el('span', { className: 'sub', text: category.shortHint }));
   button.addEventListener('click', () => handlers.onExplain(category.id));
   return button;
 }
@@ -285,30 +301,34 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
     const body = el('div', { className: 'ticket-body' });
     body.append(headingNode(row, 'rowhead', 'lbl', handlers, ROW_TAG[row.group]));
 
-    const cells = el('div', { className: 'cells' });
+    const cells = el('div', { className: row.ask ? 'cells asks' : 'cells' });
     cells.style.gridTemplateColumns = columns;
 
     for (const col of board.cols) {
       const key = cellKey(row.id, col.id);
       const solvedId = solved[key];
       const pool = poolFor(row, col);
+      const question = questionIn(row, col).label;
       let node: HTMLElement | undefined;
 
       if (solvedId) {
         const athlete = athleteById(solvedId);
-        if (athlete) node = solvedCellNode(athlete, row.label, col.label);
+        if (athlete) node = solvedCellNode(athlete, question, col.label);
       }
       if (!node && revealed) {
         // Reveal from just inside the pool rather than the very top name.
         const example = pool[Math.min(Math.floor(pool.length / 3), Math.max(0, pool.length - 1))];
-        node = deadCellNode(example, row.label, col.label);
+        node = deadCellNode(example, question, col.label);
       }
       if (!node) {
-        node = openCellNode(row.label, col.label, key === missCell, key === openCell, () =>
+        node = openCellNode(question, col.label, key === missCell, key === openCell, () =>
           handlers.onOpenCell(row.id, col.id),
         );
       }
 
+      // The two halves ask different things, so each carries its own question.
+      // It stays on an answered cell: the name alone does not say what it answered.
+      if (row.ask) node.prepend(el('span', { className: 'ask', text: question }));
       node.dataset.sport = sportOf(col);
       node.dataset.key = key;
       cells.append(node);

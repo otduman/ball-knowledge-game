@@ -1,5 +1,7 @@
 import type { Category } from '../engine/categories';
-import { byId, trapFocus } from './dom';
+import { COLUMN_SPORTS } from '../engine/levels';
+import { sportById } from '../data/sports';
+import { byId, clear, el, trapFocus } from './dom';
 
 const GROUP_LABEL: Record<Category['group'], string> = {
   region: 'Region — any of these countries counts',
@@ -14,6 +16,12 @@ const GROUP_LABEL: Record<Category['group'], string> = {
   blend: 'Two things at once — both must be true',
   role: 'Where they play',
   cluster: 'A group of countries — any of them counts',
+  giants: 'A different club for each sport',
+  prize: 'A different honour for each sport',
+  winners: 'Both must be true — a different question for each sport',
+  'club-era': 'Both must be true — a different question for each sport',
+  'club-prize': 'Both must be true — a different question for each sport',
+  switched: 'Both clubs — a different pair for each sport',
 };
 
 /**
@@ -51,7 +59,17 @@ export class InfoSheet {
 
     this.title.textContent = category.label;
     this.kind.textContent = GROUP_LABEL[category.group];
-    this.body.textContent = category.hint;
+    clear(this.body);
+    if (category.ask) {
+      for (const id of COLUMN_SPORTS) {
+        const line = el('span', { className: 'info-ask' });
+        line.dataset.sport = id;
+        line.append(el('b', { text: sportById(id).label }), category.ask[id].hint);
+        this.body.append(line);
+      }
+    } else {
+      this.body.textContent = category.hint;
+    }
 
     this.scrim.hidden = false;
     this.sheet.hidden = false;

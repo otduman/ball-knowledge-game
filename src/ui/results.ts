@@ -103,7 +103,7 @@ export function renderResult(board: Board, state: DiveState): void {
     for (const cell of missed) {
       const row = el('div');
       row.append(
-        el('em', { text: `Row ${cell.depth} · ${cell.rowLabel} × ${cell.colLabel}` }),
+        el('em', { text: `Row ${cell.depth} · ${cell.colLabel} · ${cell.question}` }),
         el('span', {
           className: 'count',
           text: `${cell.poolSize} would have counted`,
