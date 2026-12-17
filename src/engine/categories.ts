@@ -47,9 +47,6 @@ export type CategoryGroup =
   | 'era'
   | 'letter'
   | 'reach'
-  | 'origin'
-  | 'name'
-  | 'build'
   | 'blend'
   | 'role'
   | 'cluster'
@@ -58,6 +55,7 @@ export type CategoryGroup =
   | 'prize'
   | 'winners'
   | 'club-era'
+  | 'club-role'
   | 'club-prize'
   | 'switched';
 
@@ -94,11 +92,21 @@ export interface Category {
    * theme they have in common.
    */
   ask?: Record<SportId, Ask>;
-  /** Clubs and honours the row mentions; a board never uses one twice. */
+  /** Clubs and honours the row mentions, and `DECADE`; a board never uses one twice. */
   parts?: readonly string[];
   /** One key per question, when the two sports are asked different ones. */
   keys?: readonly string[];
   matches(athlete: Athlete): boolean;
+}
+
+/**
+ * Carried in `parts` by every row that turns on when someone was born, so the
+ * rule that keeps a club to one row a board keeps decades to one as well.
+ */
+export const DECADE = 'decade';
+
+export function usesDecade(row: Category): boolean {
+  return row.parts?.includes(DECADE) ?? false;
 }
 
 /** Names the questions a row asks, so a later board can avoid asking them again. */
@@ -350,6 +358,7 @@ export const ERA_CATEGORIES: readonly Category[] = ERA_BANDS.map((band) => ({
   label: band.label,
   axis: 'row' as const,
   group: 'era' as const,
+  parts: [DECADE],
   hint:
     band.max === Infinity
       ? `Born in ${band.min} or later`
@@ -359,32 +368,6 @@ export const ERA_CATEGORIES: readonly Category[] = ERA_BANDS.map((band) => ({
   explain: false,
   matches: (athlete: Athlete) =>
     athlete.birthYear !== undefined && athlete.birthYear >= band.min && athlete.birthYear < band.max,
-}));
-
-// ---- build ---------------------------------------------------------------
-
-/**
- * The one physical attribute where the two columns disagree violently, which is
- * what makes it worth asking. It also means almost no threshold is playable:
- * "under 185cm" is 446 footballers and 8 NBA players, and a row that lopsided
- * fits no window. Only the narrow band where the two distributions overlap
- * works, which is why there are two of these rather than a ladder.
- */
-const HEIGHT_BANDS: Array<{ id: string; label: string; min: number; max: number }> = [
-  { id: '190-194', label: '190-194cm', min: 190, max: 195 },
-  { id: '193-195', label: '193-195cm', min: 193, max: 196 },
-];
-
-const BUILD_CANDIDATES: readonly Category[] = HEIGHT_BANDS.map((band) => ({
-  id: `build:${band.id}`,
-  label: band.label,
-  axis: 'row' as const,
-  group: 'build' as const,
-  hint: `Stands between ${band.min}cm and ${band.max - 1}cm tall`,
-  explain: true,
-  shortHint: `${band.min}-${band.max - 1}cm tall`,
-  matches: (athlete: Athlete) =>
-    athlete.heightCm !== undefined && athlete.heightCm >= band.min && athlete.heightCm < band.max,
 }));
 
 // ---- role ----------------------------------------------------------------
@@ -402,7 +385,7 @@ const BUILD_CANDIDATES: readonly Category[] = HEIGHT_BANDS.map((band) => ({
  * Positions are a set, not a value. Players hold several (LeBron carries four),
  * so a role matches if any of them lands in the bucket.
  */
-const ROLES: Array<{
+export const ROLES: Array<{
   id: string;
   label: string;
   /** Compact form for compound headings. */
@@ -442,13 +425,13 @@ const ROLES: Array<{
   },
 ];
 
-const ROLE_ASK: Record<string, Record<SportId, Ask>> = {
+export const ROLE_ASK: Record<string, Record<SportId, Ask>> = {
   attack: {
     football: { label: 'Forward or striker', hint: 'A forward, striker or winger.' },
     nba: { label: 'Small or power forward', hint: 'A small forward or a power forward.' },
   },
   playmake: {
-    football: { label: 'Midfielder', hint: 'A midfielder of any kind.' },
+    football: { label: 'Midfielder', hint: 'A midfielder of any kind. Wingers count as forwards.' },
     nba: { label: 'Point guard', hint: 'A point guard.' },
   },
   back: {
@@ -463,7 +446,7 @@ const ROLE_HINT: Record<string, string> = {
   back: 'A goalkeeper or defender in football; a center in the NBA',
 };
 
-const roleMatcher = (any: string[]) => {
+export const roleMatcher = (any: string[]) => {
   const wanted = new Set(any);
   return (athlete: Athlete) => (athlete.positions ?? []).some((p) => wanted.has(p));
 };
@@ -609,207 +592,6 @@ export const REACH_CATEGORIES: readonly Category[] = REACH_BANDS.map((band) => (
     athlete.wikipediaLanguages < band.max,
 }));
 
-// ---- origin story --------------------------------------------------------
-
-/**
- * Biographical rows measured as viable across football and the NBA.
- *
- * Three of these were cut after they were played rather than measured, which is
- * the only test that matters and the one nothing here had passed:
- *  - "Triple national" was viable at 7 and 8 but nobody can name a footballer
- *    by counting their passports.
- *  - "Born in a capital" is a fact about a city, not about an athlete.
- *  - "Shares a birth city" was worse: the pairings that justified it (Lagos
- *    giving Osimhen and Olajuwon) are invisible from the heading, so in play it
- *    reads as an arbitrary 311-answer bucket.
- *
- * Citizenship survives because it is something a fan actually knows about a
- * player — the Boateng brothers, Eduardo, Diego Costa.
- */
-const ORIGIN_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: Athlete) => boolean }> = [
-  {
-    id: 'dual',
-    label: 'Dual national',
-    hint: 'Holds citizenship of more than one country',
-    matches: (a) => a.citizenships !== undefined && a.citizenships > 1,
-  },
-];
-
-const ORIGIN_CANDIDATES: readonly Category[] = ORIGIN_ROWS.map((row) => ({
-  id: `origin:${row.id}`,
-  label: row.label,
-  axis: 'row' as const,
-  group: 'origin' as const,
-  hint: row.hint,
-  explain: true,
-  shortHint: row.hint,
-  matches: row.matches,
-}));
-
-export const ORIGIN_CATEGORIES: readonly Category[] = ORIGIN_CANDIDATES.filter((c) =>
-  isViableRow(c.matches),
-);
-
-// ---- name shapes ---------------------------------------------------------
-
-/**
- * Pure wordplay over the display name. No data fetch, 100% coverage, and the
- * only row family that can never rot — which makes it the cheapest way to put
- * a genuinely odd question on the board.
- */
-const NAME_ROWS: Array<{ id: string; label: string; hint: string; matches: (a: Athlete) => boolean }> = [
-  {
-    id: 'mononym',
-    label: 'Known by one name',
-    hint: 'Goes by a single name — Pele, Neymar, Marta',
-    matches: (a) => nameParts(a.name).length === 1,
-  },
-  {
-    id: 'alliterative',
-    label: 'Same initials',
-    hint: 'First name and family name start with the same letter',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      const first = parts[0]?.charAt(0);
-      const last = parts[parts.length - 1]?.charAt(0);
-      return parts.length > 1 && first !== undefined && first === last;
-    },
-  },
-  {
-    id: 'short-surname',
-    label: 'Short surname',
-    hint: 'Family name is four letters or fewer',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      const last = parts[parts.length - 1];
-      return parts.length > 1 && last !== undefined && last.length <= 4;
-    },
-  },
-  {
-    id: 'shared-surname',
-    label: 'Shared surname',
-    hint: 'Another athlete in this game has the same family name',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      const last = parts[parts.length - 1];
-      return last !== undefined && SHARED_SURNAMES.has(last);
-    },
-  },
-  {
-    id: 'double-letter',
-    label: 'Double letter',
-    hint: 'Family name contains the same letter twice in a row',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      const last = parts[parts.length - 1] ?? '';
-      return /(.)\1/.test(last);
-    },
-  },
-  {
-    id: 'long-surname',
-    label: 'Long surname',
-    hint: 'Family name is ten letters or more',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      return parts.length > 1 && (parts[parts.length - 1] ?? '').length >= 10;
-    },
-  },
-  {
-    id: 'three-part',
-    label: 'Three-part name',
-    hint: 'Goes by three or more names',
-    matches: (a) => nameParts(a.name).length >= 3,
-  },
-  {
-    id: 'hyphenated',
-    label: 'Hyphenated name',
-    hint: 'Name contains a hyphen',
-    matches: (a) => a.name.includes('-'),
-  },
-  {
-    id: 'bookends',
-    label: 'Surname bookends',
-    hint: 'Family name starts and ends with the same letter',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      const last = parts[parts.length - 1] ?? '';
-      return last.length > 2 && last.charAt(0) === last.charAt(last.length - 1);
-    },
-  },
-  {
-    id: 'even-names',
-    label: 'Names same length',
-    hint: 'First name and family name have the same number of letters',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      return parts.length > 1 && (parts[0] ?? '').length === (parts[parts.length - 1] ?? '').length;
-    },
-  },
-  {
-    id: 'vowel-surname',
-    label: 'Surname starts on a vowel',
-    hint: 'Family name begins with A, E, I, O or U',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      return /^[aeiou]/.test(parts[parts.length - 1] ?? '');
-    },
-  },
-  {
-    id: 'short-full',
-    label: 'Short full name',
-    hint: 'Whole name is fewer than eleven letters',
-    matches: (a) => nameParts(a.name).join('').length < 11,
-  },
-  {
-    id: 'long-full',
-    label: 'Long full name',
-    hint: 'Whole name is twenty letters or more',
-    matches: (a) => nameParts(a.name).join('').length >= 20,
-  },
-  {
-    id: 'short-given',
-    label: 'Short given name',
-    hint: 'First name is three letters or fewer',
-    matches: (a) => {
-      const parts = nameParts(a.name);
-      return parts.length > 1 && (parts[0] ?? '').length <= 3;
-    },
-  },
-];
-
-/**
- * Derived from the display name rather than Wikidata's P734 "family name".
- * P734 records the legal name — Cristiano Ronaldo's is "Aveiro" and Salah's is
- * "Ghaly" — so it would never link the names players actually use, and it
- * returns unlabelled QIDs that a label-keyed index would merge into one bogus
- * surname group.
- */
-const SHARED_SURNAMES: ReadonlySet<string> = (() => {
-  const counts = new Map<string, number>();
-  for (const athlete of ATHLETES) {
-    const parts = nameParts(athlete.name);
-    if (parts.length < 2) continue;
-    const last = parts[parts.length - 1] as string;
-    counts.set(last, (counts.get(last) ?? 0) + 1);
-  }
-  return new Set([...counts.entries()].filter(([, n]) => n > 1).map(([name]) => name));
-})();
-
-const NAME_CANDIDATES: readonly Category[] = NAME_ROWS.map((row) => ({
-  id: `name:${row.id}`,
-  label: row.label,
-  axis: 'row' as const,
-  group: 'name' as const,
-  hint: row.hint,
-  explain: true,
-  shortHint: row.hint,
-  matches: row.matches,
-}));
-
-export const NAME_CATEGORIES: readonly Category[] = NAME_CANDIDATES.filter((c) =>
-  isViableRow(c.matches),
-);
-
 // ---- blends --------------------------------------------------------------
 
 /**
@@ -858,6 +640,7 @@ interface Trait {
    * long, and two full phrases ran to a paragraph in a 132px gutter.
    */
   gloss: string;
+  parts?: readonly string[];
   matches: (a: Athlete) => boolean;
 }
 
@@ -892,6 +675,7 @@ const PERIODS: readonly Trait[] = BLEND_ERAS.map((era) => ({
   label: era.label,
   phrase: eraPhrase(era),
   gloss: eraPhrase(era),
+  parts: [DECADE],
   matches: bornIn(era),
 }));
 
@@ -913,21 +697,6 @@ const ROLE_TRAITS: readonly Trait[] = ROLES.map((role) => ({
   matches: roleMatcher(role.any),
 }));
 
-/**
- * Only citizenship survives here. Capital-born and shared-birth-city were both
- * cut: they are facts about a city rather than about a player, and neither is
- * something anyone knows while trying to think of a name.
- */
-const MARKS: readonly Trait[] = [
-  {
-    id: 'dual',
-    label: 'Dual national',
-    phrase: 'holding more than one citizenship',
-    gloss: 'more than one citizenship',
-    matches: (a) => a.citizenships !== undefined && a.citizenships > 1,
-  },
-];
-
 function blendOf(left: Trait, right: Trait): Category {
   return {
     id: `blend:${left.id}-${right.id}`,
@@ -937,6 +706,7 @@ function blendOf(left: Trait, right: Trait): Category {
     hint: `An athlete ${left.phrase}, ${right.phrase}`,
     explain: true,
     shortHint: `${left.gloss} · ${right.gloss}`,
+    parts: [...(left.parts ?? []), ...(right.parts ?? [])],
     matches: (a) => left.matches(a) && right.matches(a),
   };
 }
@@ -947,11 +717,8 @@ function blendOf(left: Trait, right: Trait): Category {
  */
 const BLEND_CANDIDATES: readonly Category[] = [
   ...PLACES.flatMap((place) => PERIODS.map((period) => blendOf(place, period))),
-  ...PLACES.flatMap((place) => MARKS.map((mark) => blendOf(place, mark))),
-  ...PERIODS.flatMap((period) => MARKS.map((mark) => blendOf(period, mark))),
   ...ROLE_TRAITS.flatMap((role) => PLACES.map((place) => blendOf(role, place))),
   ...ROLE_TRAITS.flatMap((role) => PERIODS.map((period) => blendOf(role, period))),
-  ...ROLE_TRAITS.flatMap((role) => MARKS.map((mark) => blendOf(role, mark))),
 ];
 
 // ---- sports (columns) ----------------------------------------------------
@@ -989,9 +756,6 @@ const ROW_CANDIDATES: readonly Category[] = [
   ...COUNTRY_CANDIDATES,
   ...ERA_CATEGORIES,
   ...REACH_CATEGORIES,
-  ...ORIGIN_CANDIDATES,
-  ...NAME_CANDIDATES,
-  ...BUILD_CANDIDATES,
   ...ROLE_CANDIDATES,
   ...LETTER_CANDIDATES,
   ...GIVEN_NAME_CANDIDATES,

@@ -71,11 +71,13 @@ export function totalSolved(state: DiveState): number {
   return Object.keys(state.solved).length;
 }
 
-export function totalScore(state: DiveState): number {
+export function totalScore(state: DiveState, board: Board): number {
   let score = 0;
-  for (const id of Object.values(state.solved)) {
-    const athlete = athleteById(id);
-    if (athlete) score += rarityScore(athlete);
+  for (const row of board.rows) {
+    for (const col of board.cols) {
+      const athlete = athleteById(state.solved[cellKey(row.id, col.id)] ?? '');
+      if (athlete) score += rarityScore(athlete, poolFor(row, col));
+    }
   }
   return score;
 }
@@ -145,7 +147,7 @@ export function applyGuess(
   }
   if (settled.guessesLeft <= 0) settled = { ...settled, status: 'ended' };
 
-  return { kind: 'hit', athlete, points: rarityScore(athlete), opened, state: settled };
+  return { kind: 'hit', athlete, points: rarityScore(athlete, poolFor(row, col)), opened, state: settled };
 }
 
 export interface MissedCell {

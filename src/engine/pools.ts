@@ -2,17 +2,18 @@ import { ATHLETES } from '../data/rosters';
 import type { Athlete } from '../data/types';
 import type { Category } from './categories';
 import { ALL_CATEGORIES } from './categories';
+import { fameOf } from './fame';
 
 export function cellKey(rowId: string, colId: string): string {
   return `${rowId}|${colId}`;
 }
 
 /**
- * The roster, most-guessable first. Sorted once here so that every pool filtered
+ * The roster, best known first, which is also the order answers are scored in. Sorted once here so that every pool filtered
  * from it is already in order: sorting each pool was most of the cost of a board.
  */
 const RANKED: readonly Athlete[] = [...ATHLETES].sort(
-  (a, b) => b.pop - a.pop || a.name.localeCompare(b.name),
+  (a, b) => fameOf(b) - fameOf(a) || a.name.localeCompare(b.name),
 );
 
 /**

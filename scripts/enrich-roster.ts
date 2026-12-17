@@ -20,7 +20,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { CLUBS, HONOURS } from '../src/data/career';
 import { ATHLETES } from '../src/data/rosters';
-import { CLUB_SOURCES, HONOUR_FIXES, HONOUR_SOURCES } from './career-sources';
+import { CLUB_SOURCES, HONOUR_FIXES, HONOUR_SOURCES, POSITION_SOURCES } from './career-sources';
 import { birthYearOf } from './identity';
 import type { Binding, Page } from './wiki';
 import { pagesByTitle, sparql } from './wiki';
@@ -155,6 +155,16 @@ function idsFrom(page: Page, sport: string, defs: ReadonlyArray<{ id: string; sp
   return ids.length > 0 ? ids.join('/') : null;
 }
 
+/** Wikipedia's positions and Wikidata's together: each misses some the other has. */
+function positionsOf(page: Page, sport: string, fromWikidata: ReadonlySet<string>): string | null {
+  const have = new Set(page.categories);
+  const all = new Set(fromWikidata);
+  for (const [position, sources] of Object.entries(POSITION_SOURCES[sport] ?? {})) {
+    if (sources.some((c) => have.has(c))) all.add(position);
+  }
+  return all.size > 0 ? [...all].sort().join('/') : null;
+}
+
 /** Ours -> any of Wikidata's. Only names that differ need a line. */
 const COUNTRY_NAMES: Record<string, string[]> = {
   England: ['United Kingdom'], Scotland: ['United Kingdom'], Wales: ['United Kingdom'],
@@ -205,7 +215,7 @@ async function main(): Promise<void> {
       f.citizenships.size || null,
       f.birthCity ?? null,
       f.bornInCapital ? 1 : 0,
-      f.positions.size > 0 ? [...f.positions].sort().join('/') : null,
+      positionsOf(page, athlete.sport, f.positions),
       idsFrom(page, athlete.sport, CLUBS, CLUB_SOURCES),
       idsFrom(page, athlete.sport, HONOURS, HONOUR_SOURCES, HONOUR_FIXES[athlete.id]),
     ];
@@ -215,7 +225,7 @@ async function main(): Promise<void> {
   const output = {
     $schema:
       'athleteId -> [heightCm, birthYear, gender "f"|"m", wikipediaLanguages, citizenships, birthCity, bornInCapital 0|1, positions "a/b", clubs "a/b", honours "a/b"] — null where unknown',
-    source: 'Wikipedia categories (birth year, clubs, honours) and Wikidata (the rest)',
+    source: 'Wikipedia categories (birth year, positions, clubs, honours) and Wikidata (the rest)',
     athletes: ATHLETES.length,
     withHeight: count(0),
     withBirthYear: count(1),

@@ -3,6 +3,7 @@ import { CLUBS, HONOURS } from '../data/career';
 import { ATHLETES } from '../data/rosters';
 import type { Athlete, SportId } from '../data/types';
 import type { Ask, Category, CategoryGroup } from './categories';
+import { DECADE, ROLES, ROLE_ASK, roleMatcher } from './categories';
 import { famousCount } from './fame';
 import type { Level } from './levels';
 import type { Rng } from './rng';
@@ -19,7 +20,7 @@ import { shuffle } from './rng';
  */
 export type ThemeId = Extract<
   CategoryGroup,
-  'giants' | 'prize' | 'winners' | 'club-era' | 'club-prize' | 'switched'
+  'giants' | 'prize' | 'winners' | 'club-era' | 'club-role' | 'club-prize' | 'switched'
 >;
 
 interface Question extends Ask {
@@ -27,7 +28,7 @@ interface Question extends Ask {
   sport: SportId;
   /** Clubs and honours used, so that one board never leans on the same one twice. */
   parts: readonly string[];
-  /** Both halves of a row must agree on this. Only the decade themes set it. */
+  /** Both halves of a row must agree on this: the same decade, or the same job. */
   key: string;
   matches(athlete: Athlete): boolean;
 }
@@ -129,6 +130,25 @@ const BUILDERS: ReadonlyArray<{
       ),
   },
   {
+    id: 'club-role',
+    label: 'Club and position',
+    build: (clubs) =>
+      clubs.flatMap((club) =>
+        ROLES.map((role) => {
+          const ask = ROLE_ASK[role.id]![club.sport];
+          const plays = roleMatcher(role.any);
+          return {
+            id: `${club.id}-${role.id}`,
+            parts: [club.id],
+            key: role.id,
+            label: `${club.label}, ${ask.label.toLowerCase()}`,
+            hint: `Played for ${clubName(club)} at any point. ${ask.hint}${notes(club)}`,
+            matches: (a: Athlete) => playedFor(club)(a) && plays(a),
+          };
+        }),
+      ),
+  },
+  {
     id: 'club-prize',
     label: 'Big club, big prize',
     build: (clubs, honours) =>
@@ -168,6 +188,9 @@ export const THEMES: readonly Theme[] = BUILDERS.map(({ id, label, build }) => {
 });
 
 const THEME_IDS: ReadonlySet<string> = new Set(THEMES.map((t) => t.id));
+
+/** Themes that ask about a decade of birth, which a board does only once. */
+export const DECADE_THEMES: readonly CategoryGroup[] = ['winners', 'club-era'];
 
 export function isThemed(row: Category): boolean {
   return THEME_IDS.has(row.group);
@@ -218,7 +241,7 @@ function rowOf(theme: Theme, football: Question, nba: Question): Category {
       football: { label: football.label, hint: football.hint },
       nba: { label: nba.label, hint: nba.hint },
     },
-    parts: [...football.parts, ...nba.parts],
+    parts: [...football.parts, ...nba.parts, ...(DECADE_THEMES.includes(theme.id) ? [DECADE] : [])],
     keys: [`${theme.id}:${football.id}`, `${theme.id}:${nba.id}`],
     matches: (a) => (a.sport === 'nba' ? nba : football).matches(a),
   };

@@ -35,8 +35,8 @@ export interface Athlete {
   /** Derived from `country` via COUNTRY_REGION. */
   region: RegionId;
   /**
-   * Expected share (roughly, percent) of players who would name this athlete
-   * for their cell. Drives rarity scoring: score = 100 - pop.
+   * Hand-estimated share (percent) of players who would think of this athlete.
+   * Only orders search results now; scoring ranks by fame instead.
    */
   pop: number;
   /** Alternate spellings and nicknames, matched by the search index. */
@@ -68,7 +68,7 @@ export interface Athlete {
    */
   bornInCapital?: boolean;
   /**
-   * Playing positions from Wikidata P413, lowercased, filtered to a known
+   * Playing positions from Wikipedia and Wikidata P413, lowercased, filtered to a known
    * vocabulary. Stored raw rather than pre-bucketed so the cross-sport grouping
    * can be rethought without another fetch — and filtered because P413 happily
    * records Michael Jordan as an outfielder.

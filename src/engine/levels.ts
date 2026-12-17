@@ -44,7 +44,7 @@ export interface Level {
  * above it rather than trusting the bands to do it.
  */
 export const LEVELS: readonly Level[] = [
-  { depth: 1, minPool: 38, maxPool: 300, minFamous: 5 },
+  { depth: 1, minPool: 38, maxPool: 450, minFamous: 5 },
   { depth: 2, minPool: 26, maxPool: 110, minFamous: 5 },
   { depth: 3, minPool: 16, maxPool: 65, minFamous: 5 },
   { depth: 4, minPool: 10, maxPool: 32, minFamous: 3 },
@@ -83,3 +83,9 @@ export const THEMED_FROM = 4;
 
 /** Share of boards allowed a spelling row, which works out near one row in ten. */
 export const SPELLING_BOARDS = 0.5;
+
+/**
+ * Share of boards allowed a question about a decade of birth, and then only
+ * one. Left to chance they were four rows in ten, most of them the 1980s.
+ */
+export const DECADE_BOARDS = 0.6;

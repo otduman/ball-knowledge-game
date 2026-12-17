@@ -54,6 +54,33 @@ export const HONOUR_SOURCES: Record<string, string[]> = {
   no1: ['First overall NBA draft picks'],
 };
 
+const football = (kind: string) => [`Men's association football ${kind}`, `Women's association football ${kind}`];
+
+/**
+ * Wikipedia's category for each position. Every player in the roster has at
+ * least one, where Wikidata had none for Neymar, Figo and Bale and knew Kaka
+ * only as a winger. The two are merged.
+ */
+export const POSITION_SOURCES: Record<string, Record<string, string[]>> = {
+  football: {
+    goalkeeper: football('goalkeepers'),
+    defender: football('defenders'),
+    'centre-back': football('central defenders'),
+    'full-back': football('full-backs'),
+    sweeper: football('sweepers'),
+    midfielder: football('midfielders'),
+    winger: football('wingers'),
+    forward: football('forwards'),
+  },
+  nba: {
+    'point guard': ['Point guards'],
+    'shooting guard': ['Shooting guards'],
+    'small forward': ['Small forwards'],
+    'power forward': ['Power forwards'],
+    center: ['Centers (basketball)'],
+  },
+};
+
 /**
  * Honours Wikipedia's categories leave out, found by comparing them with its
  * list articles ("List of NBA All-Stars" and so on) in December 2026.

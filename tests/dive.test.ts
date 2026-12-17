@@ -153,14 +153,14 @@ describe('the board', () => {
   });
 
   it('actually reaches for the newer row families', () => {
-    // Blends and name shapes exist to break up a board that was two-thirds
+    // Blends and positions exist to break up a board that was two-thirds
     // dates and letters. A change that silently strands them should fail here.
     const groups = new Set<string>();
     for (let day = 1; day <= 200; day++) {
       for (const row of buildBoard(day).rows) groups.add(row.group);
     }
     expect(groups).toContain('blend');
-    expect(groups).toContain('name');
+    expect(groups).toContain('role');
 
     const slots = new Map<string, number>();
     let total = 0;

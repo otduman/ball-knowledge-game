@@ -82,7 +82,7 @@ export function renderResult(board: Board, state: DiveState): void {
   renderRecord(state, recordIfFinished(board, state));
 
   const solved = totalSolved(state);
-  const score = totalScore(state);
+  const score = totalScore(state, board);
   const cleared = rowsCleared(state, board);
   const verdict = verdictFor(cleared, solved > 0 ? score / solved : 0);
 

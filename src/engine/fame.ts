@@ -2,6 +2,16 @@ import { ATHLETES } from '../data/rosters';
 import { SPORTS } from '../data/sports';
 import type { Athlete } from '../data/types';
 
+/**
+ * How well known an athlete is, for comparing two of the same sport: the number
+ * of Wikipedias that cover them, with every NBA All-Star ahead of everyone who
+ * never was one. Language count alone puts Zaza Pachulia above most All-Stars,
+ * because role players from abroad are covered at home.
+ */
+export function fameOf(athlete: Athlete): number {
+  return (athlete.wikipediaLanguages ?? 0) + (athlete.honours?.includes('as') ? 1000 : 0);
+}
+
 /** Household names per sport, ranked by how many Wikipedias cover them. */
 const TOP = 150;
 

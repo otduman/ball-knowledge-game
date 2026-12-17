@@ -40,7 +40,7 @@ export class App {
 
     byId('issue').textContent = this.board.label;
     byId('left').textContent = String(this.state.guessesLeft);
-    this.countScoreTo(totalScore(this.state));
+    this.countScoreTo(totalScore(this.state, this.board));
     byId('strap-rules').textContent = ended
       ? 'Board over.'
       : `Row ${this.state.openRows} of ${MAX_DEPTH}. Fill it to open the next.`;

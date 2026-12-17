@@ -21,7 +21,7 @@ score; rarity is the tiebreaker.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 125 tests
+npm test           # 128 tests
 npm run build      # typecheck, then bundle to dist/
 ```
 
@@ -64,13 +64,31 @@ Name | Country | pop | alias; alias
 Sadio Mane|Senegal|30|Sadio Mané
 ```
 
-`pop` is the rough percentage of players expected to name that athlete for their
-cell. Rarity score is `100 - pop`, so an obvious pick is worth ~45 and a deep cut
-~97. A malformed row throws at module load rather than disappearing silently.
+`pop` is a rough estimate of how many players would think of that athlete, and
+only orders search results. A malformed row throws at module load rather than
+disappearing silently.
 
 Current database: **1629 athletes**, 924 football and 705 NBA. The last 260 were
 added by comparing the roster with the most famous players missing from it, since
 refusing a correct answer is the worst mistake this game can make.
+
+### Rarity is scored against the question
+
+An answer is ranked against the other correct answers to the same question. The
+best known is worth 10 points, the least known 100, and the rest fall between.
+For "Man Utd + Champions League winner", Cristiano Ronaldo is 10 and Park Ji-sung
+about 60. See [scoring.ts](src/engine/scoring.ts).
+
+Fame is the number of Wikipedia languages that cover a player, with NBA All-Stars
+always ahead of players who never were one. Without that, role players from abroad
+outrank most All-Stars.
+
+The old score was `100 - pop`, one hand-made number per athlete whatever the
+question. Nine footballers in ten scored over 90, so it hardly separated anyone.
+
+What it still cannot see is whether a player comes to mind *for that question*.
+George Weah is famous, but few remember him at Chelsea. Only counting real
+answers fixes that.
 
 ### Themed rows: one theme, a question per sport
 
@@ -88,6 +106,7 @@ narrow rows are hard because you must connect two things you already know.
 | The prize | Won the Ballon d'Or | Won MVP |
 | Winners | World Cup winner, born in the 1980s | All-Star, born in the 1980s |
 | Club and decade | Man Utd, born in the 1990s | Heat, born in the 1990s |
+| Club and position | Juventus, midfielder | Warriors, point guard |
 | Big club, big prize | Barcelona + World Cup winner | Lakers + Olympic gold |
 | Switched sides | Real Madrid + Man Utd | Heat + Cavaliers |
 
@@ -108,10 +127,12 @@ scores more.
 - Each theme, club and prize appears at most once.
 - No cell gives away another: in neither column may one question contain another.
 - At most one spelling row, only on rows 1-3, and on about half of the boards.
+- At most one row about a decade of birth, on about two boards in three. Left to
+  chance they were four rows in ten, most of them the 1980s.
 - No question returns within a week. Even weeks are drawn on their own and odd
   weeks around both neighbours, so any day's board can be built without chaining
   back to day one. If nothing fresh fits, the board is redrawn; a repeat is the
-  last resort, about one question in 4,000.
+  last resort, about one question in several thousand.
 
 ### Shared rows
 
@@ -119,7 +140,7 @@ These ask both sports the same thing, and live on rows 1-3.
 
 | group | examples |
 |---|---|
-| **Blend — two conditions at once** | Up front · 1990s, Runs the play · Africa, 1980s · Dual national |
+| **Blend — two conditions at once** | Up front · 1990s, Runs the play · Africa |
 | **Country cluster** | Former Yugoslavia, Former Soviet Union, Baltic states, West Africa |
 | Role — the same job in both sports | Plays up front, Runs the play, Holds the back |
 | Region | Africa, Eastern Europe, Asia & Oceania |
@@ -128,10 +149,7 @@ These ask both sports the same thing, and live on rows 1-3.
 | Surname / given-name initial | Surname E, Given name S |
 | Surname ending letter | Surname ends C, Surname ends T |
 | Surname contains a letter | Surname has Z, Surname has J, Surname has W |
-| Height | 190-194cm, 193-195cm |
 | Wikipedia reach | Global name, Deep cut |
-| Origin | Dual national |
-| Name shape | Known by one name, Three-part name, Surname bookends |
 
 `country -> region` resolves through one table in [regions.ts](src/data/regions.ts),
 so classification is auditable in one place. Country and letter rows are
@@ -161,9 +179,9 @@ four players between them, hiding Serbia, Croatia and Ukraine.
 **Blends are what stopped the board being a spelling test.** A blend asks two
 conditions at once ("from the former Yugoslavia *and* born in the nineties"),
 which is a different and harder act than either alone. They are a declared
-product of places, periods, roles and citizenship. Only pairings that read as one
+product of places, periods and roles. Only pairings that read as one
 question are generated — a place and an era is a person you can picture, a
-surname letter and a citizenship count is two questions stapled together. A
+surname letter and a birth decade is two questions stapled together. A
 blend is a strict subset of both its parents, so a nesting check keeps
 "Eastern Europe" off any board showing "Eastern Europe · 1980s". They carry
 their own group, so the per-group cap stops a board becoming nothing but
@@ -196,6 +214,9 @@ were not *fun*. Viability is a floor, not a reason.
 | Shares a birth city | 1 row + 14 blends | The pairings that justify it are invisible from the heading |
 | Born in a capital | 1 row + 11 blends | A fact about a city, not about an athlete |
 | Triple national | 1 row | Viable at 7 and 8, and unguessable |
+| Height | 2 rows | Guessing, not knowing |
+| Dual national | 1 row + blends | Nobody knows who holds two passports |
+| Name shape | 7 rows | "Names same length" is counting letters, not knowing players |
 
 That is 65 of 72 date rows gone. They had been carrying the deep end — the
 windows for rows 3 and 4 fell from 96 and 108 candidates to 60 and 74. The
@@ -208,9 +229,7 @@ is now gone — see below.
 Things measured and rejected before shipping: **birth cities as rows**,
 **surname length**, **fame from the `pop` field** (unanswerable at the
 boundary), **cross-sport clubs**, **jersey numbers**, **US college**,
-**handedness**. Height was rejected once and revived: no *threshold* is playable,
-because "under 185cm" is 446 footballers and 8 NBA players and fits no window,
-but the narrow band where the two distributions overlap works and gives two rows.
+**handedness**.
 
 ### Five rows, not six
 
@@ -310,11 +329,11 @@ a row hard is the **ceiling** on how many answers a cell accepts, not the floor:
 
 | row | answers per cell | famous answers | shared questions | themed, football / NBA |
 |---|---|---|---|---|
-| 1 | 38-300 | 5+ | 20 + 27 spelling | 27 / 33 |
-| 2 | 26-110 | 5+ | 12 + 29 spelling | 48 / 53 |
-| 3 | 16-65 | 5+ | 5 + 16 spelling | 55 / 60 |
-| 4 | 10-32 | 3+ | not used | 77 / 121 |
-| 5 | 6-22 | 3+ | not used | 81 / 131 |
+| 1 | 38-450 | 5+ | 17 + 20 spelling | 39 / 49 |
+| 2 | 26-110 | 5+ | 4 + 27 spelling | 75 / 83 |
+| 3 | 16-65 | 5+ | 0 + 16 spelling | 83 / 91 |
+| 4 | 10-32 | 3+ | not used | 97 / 148 |
+| 5 | 6-22 | 3+ | not used | 86 / 141 |
 
 A ceiling rather than a floor because two columns of football and basketball —
 the two deepest rosters in the game — are *easier* than a five-sport 3x3, not
@@ -353,7 +372,7 @@ npx vite-node scripts/probe-gender.ts      # women per sport (see its caveat)
 
 `enrichment.json` is **generated, so do not hand-edit it**. It is committed so
 builds stay offline and reproducible. Current coverage of the 1629 athletes:
-all have a birth year, 1627 a height, 1310 at least one listed club and 687 at
+all have a birth year and a position, 1627 a height, 1310 at least one listed club and 687 at
 least one prize. The rest never played for a listed club or won a listed prize.
 
 **Step 1 decides who each athlete is.** [people.json](scripts/people.json) ties
@@ -363,10 +382,10 @@ alone had given Sergio Ramos the birth year 1941 and Harry Maguire 1928. The
 script keeps entries that still pass, so corrections by hand survive, and prints
 whatever it could not settle.
 
-**Step 2 looks everything up from that article.** Birth years, clubs and prizes
-come from Wikipedia categories, which are more complete than Wikidata: Wikidata
-missed 13 of 72 Lakers. Height, position, citizenship and language count come
-from Wikidata. Which category stands for which club or prize is set in
+**Step 2 looks everything up from that article.** Birth years, positions, clubs and
+prizes come from Wikipedia categories, which are more complete than Wikidata: Wikidata
+missed 13 of 72 Lakers. Wikidata also had no position for Neymar,
+Figo or Bale. Height, citizenship and language count come from Wikidata. Which category stands for which club or prize is set in
 [career-sources.ts](scripts/career-sources.ts), and the few prizes Wikipedia
 leaves out of its categories are in `HONOUR_FIXES` there.
 
@@ -428,7 +447,8 @@ board through actual clicks, catching markup drift a typecheck cannot.
 - **Visual headings.** Flags work for the 14 country rows, but regions, decades
   and letters need icons or typography instead — and league logos are
   trademarks, so custom pictograms are the safer route.
-- **Measured rarity.** Replace hand-tuned `pop` with what players actually guess.
+- **Measured rarity.** Score by what players actually answer. Needs a small server
+  and enough daily players; the fame ranking stays as the fallback.
 
 Rejected with reasons: **handedness** (21% coverage, and zero for UFC),
 **height rows** (guessing, not knowing), and **cross-sport clubs** — the row that

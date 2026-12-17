@@ -78,7 +78,7 @@ export function recordIfFinished(board: Board, state: DiveState): HistoryEntry[]
   return recordDaily({
     day: state.day,
     cleared: rowsCleared(state, board),
-    score: totalScore(state),
+    score: totalScore(state, board),
     solved: totalSolved(state),
   });
 }

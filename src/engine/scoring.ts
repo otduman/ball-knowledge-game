@@ -1,13 +1,28 @@
 import type { Athlete } from '../data/types';
+import { fameOf } from './fame';
 import { MAX_DEPTH } from './levels';
 
+export const LEAST_POINTS = 10;
+export const MOST_POINTS = 100;
+
 /**
- * Rarity score for naming an athlete: the share of players who would *not* have
- * said the same name. Obvious picks are worth little; deep cuts are worth most.
+ * Rarity score for an answer, against the other answers to the same question:
+ * the best-known one is worth 10, the least-known 100, the rest fall between by
+ * rank. Equally famous answers are worth the same.
+ *
+ * It used to be a fixed, hand-estimated number per athlete. Nine in ten scored
+ * over 90, so John Terry and Pepe Reina were worth the same, and the most
+ * obvious answer to a question could still look like a deep cut.
  */
-export function rarityScore(athlete: Athlete): number {
-  return Math.max(1, Math.min(99, 100 - athlete.pop));
+export function rarityScore(athlete: Athlete, pool: readonly Athlete[]): number {
+  const betterKnownThan = (fame: number) => pool.filter((other) => fameOf(other) > fame).length;
+  const last = betterKnownThan(Math.min(...pool.map(fameOf)));
+  if (last === 0) return LEAST_POINTS;
+  return Math.round(LEAST_POINTS + ((MOST_POINTS - LEAST_POINTS) * betterKnownThan(fameOf(athlete))) / last);
 }
+
+/** Average points that count as answering in deep cuts: past two thirds of every list. */
+const DEEP_CUTS = 70;
 
 export interface Verdict {
   title: string;
@@ -21,9 +36,9 @@ export interface Verdict {
 export function verdictFor(rowsCleared: number, averageRarity: number): Verdict {
   if (rowsCleared >= MAX_DEPTH) {
     return {
-      title: averageRarity >= 90 ? 'The whole board, on deep cuts' : 'The whole board',
+      title: averageRarity >= DEEP_CUTS ? 'The whole board, on deep cuts' : 'The whole board',
       blurb:
-        averageRarity >= 90
+        averageRarity >= DEEP_CUTS
           ? 'Every row, and barely a household name among them. There is nothing left to teach you.'
           : 'Every row open and filled. Try again and see how obscure you can go.',
     };

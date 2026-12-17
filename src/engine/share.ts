@@ -2,6 +2,7 @@ import type { DiveState } from './dive';
 import { cellKey, rowsCleared, totalScore, totalSolved } from './dive';
 import type { Board } from './grid';
 import { MAX_DEPTH } from './levels';
+import { MOST_POINTS } from './scoring';
 
 const HIT = '\u{1F7E6}';
 const MISS = '⬜';
@@ -12,7 +13,7 @@ const MISS = '⬜';
  */
 export function buildShareText(board: Board, state: DiveState): string {
   const solved = totalSolved(state);
-  const score = totalScore(state);
+  const score = totalScore(state, board);
   const cleared = rowsCleared(state, board);
 
   const lines = [`Ball Knowledge ${board.label} — ${cleared}/${MAX_DEPTH} rows · ${score} pts`];
@@ -23,7 +24,7 @@ export function buildShareText(board: Board, state: DiveState): string {
     lines.push(board.cols.map((col) => (state.solved[cellKey(row.id, col.id)] ? HIT : MISS)).join(''));
   }
 
-  if (solved > 0) lines.push(`Avg rarity ${Math.round(score / solved)}/99`);
+  if (solved > 0) lines.push(`Avg rarity ${Math.round(score / solved)}/${MOST_POINTS}`);
   return lines.join('\n');
 }
 

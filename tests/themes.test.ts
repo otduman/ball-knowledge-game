@@ -4,7 +4,7 @@ import { CLUB_SOURCES, HONOUR_SOURCES } from '../scripts/career-sources';
 import { CLUBS, HONOURS } from '../src/data/career';
 import { ATHLETES } from '../src/data/rosters';
 import type { SportId } from '../src/data/types';
-import { nameParts, questionIn, questionKeys } from '../src/engine/categories';
+import { nameParts, questionIn, questionKeys, usesDecade } from '../src/engine/categories';
 import { famousCount, isFamous } from '../src/engine/fame';
 import { buildBoard, isSpelling, nested } from '../src/engine/grid';
 import { LEVELS, THEMED_FROM } from '../src/engine/levels';
@@ -82,6 +82,14 @@ describe('clubs and honours', () => {
     const sportOf = new Map([...CLUBS, ...HONOURS].map((x) => [x.id, x.sport]));
     const stray = ATHLETES.filter((a) => [...(a.clubs ?? []), ...(a.honours ?? [])].some((id) => sportOf.get(id) !== a.sport));
     expect(stray.map((a) => a.name)).toEqual([]);
+  });
+
+  it('knows where everyone plays', () => {
+    expect(ATHLETES.filter((a) => !a.positions?.length).map((a) => a.name)).toEqual([]);
+    for (const name of ['Neymar', 'Luis Figo', 'Gareth Bale', 'George Best']) {
+      expect(named(name).positions, name).toContain('winger');
+    }
+    expect(named('Kaka').positions).toContain('midfielder');
   });
 
   it('accepts the careers everyone knows', () => {
@@ -201,6 +209,23 @@ describe('a year of boards', () => {
     const share = perBoard.filter(Boolean).length / YEAR.length;
     expect(share).toBeGreaterThan(0.3);
     expect(share).toBeLessThan(0.6);
+  });
+
+  it('asks about a decade at most once, and not on every board', () => {
+    const perBoard = YEAR.map((b) => b.rows.filter(usesDecade).length);
+    expect(Math.max(...perBoard)).toBe(1);
+    const share = perBoard.filter(Boolean).length / YEAR.length;
+    expect(share).toBeGreaterThan(0.4);
+    expect(share).toBeLessThan(0.75);
+    for (const row of YEAR.flatMap((b) => b.rows)) {
+      const text = [row.label, ...Object.values(row.ask ?? {}).map((ask) => ask.label)].join(' ');
+      expect(/\b(19|20)\d0s?\b/.test(text), text).toBe(usesDecade(row));
+    }
+  });
+
+  it('does not end every board the same way', () => {
+    const last = YEAR.filter((b) => b.rows.at(-1)!.group === 'switched').length / YEAR.length;
+    expect(last).toBeLessThan(0.7);
   });
 
   it('almost never asks the same question twice in a week', () => {

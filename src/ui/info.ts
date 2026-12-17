@@ -10,9 +10,6 @@ const GROUP_LABEL: Record<Category['group'], string> = {
   era: 'Year of birth',
   letter: 'Family name',
   reach: 'How widely they are known',
-  origin: 'Where they come from',
-  name: 'Their name',
-  build: 'How tall they stand',
   blend: 'Two things at once — both must be true',
   role: 'Where they play',
   cluster: 'A group of countries — any of them counts',
@@ -20,6 +17,7 @@ const GROUP_LABEL: Record<Category['group'], string> = {
   prize: 'A different honour for each sport',
   winners: 'Both must be true — a different question for each sport',
   'club-era': 'Both must be true — a different question for each sport',
+  'club-role': 'Both must be true — a different question for each sport',
   'club-prize': 'Both must be true — a different question for each sport',
   switched: 'Both clubs — a different pair for each sport',
 };

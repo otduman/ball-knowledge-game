@@ -46,16 +46,14 @@ const ROW_TAG: Record<CategoryGroup, string> = {
   cluster: 'Country group',
   era: 'Era',
   letter: 'Letters',
-  name: 'Name',
   reach: 'Fame',
-  origin: 'Origin',
-  build: 'Height',
   role: 'Position',
   blend: 'Two at once',
   giants: 'One club',
   prize: 'Honours',
   winners: 'Honours',
   'club-era': 'Two at once',
+  'club-role': 'Two at once',
   'club-prize': 'Two at once',
   switched: 'Two clubs',
   sport: '',
@@ -133,8 +131,7 @@ function nameNode(athlete: Athlete): HTMLElement {
   return node;
 }
 
-function solvedCellNode(athlete: Athlete, rowLabel: string, colLabel: string): HTMLButtonElement {
-  const points = rarityScore(athlete);
+function solvedCellNode(athlete: Athlete, points: number, rowLabel: string, colLabel: string): HTMLButtonElement {
   const button = el('button', {
     className: 'cell solved',
     attrs: {
@@ -313,7 +310,7 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
 
       if (solvedId) {
         const athlete = athleteById(solvedId);
-        if (athlete) node = solvedCellNode(athlete, question, col.label);
+        if (athlete) node = solvedCellNode(athlete, rarityScore(athlete, pool), question, col.label);
       }
       if (!node && revealed) {
         // Reveal from just inside the pool rather than the very top name.

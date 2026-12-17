@@ -8,8 +8,6 @@ import {
   COUNTRY_CATEGORIES,
   ERA_CATEGORIES,
   LETTER_CATEGORIES,
-  NAME_CATEGORIES,
-  ORIGIN_CATEGORIES,
   REACH_CATEGORIES,
   ROW_CATEGORIES,
 } from '../src/engine/categories';
@@ -252,56 +250,6 @@ describe('Wikipedia reach', () => {
       for (const col of COL_CATEGORIES) {
         expect(poolFor(row, col).length).toBeLessThan(260);
       }
-    }
-  });
-});
-
-describe('origin and name rows', () => {
-  it('only keeps rows that can fill both columns', () => {
-    for (const row of [...ORIGIN_CATEGORIES, ...NAME_CATEGORIES]) {
-      const usable = COL_CATEGORIES.filter(
-        (col) => poolFor(row, col).length >= MIN_ROW_POOL,
-      ).length;
-      expect(usable, `${row.label}`).toBeGreaterThanOrEqual(2);
-    }
-  });
-
-  it('derives shared surnames from the display name, not Wikidata P734', () => {
-    const shared = NAME_CATEGORIES.find((c) => c.label === 'Shared surname');
-    if (!shared) return;
-    const byName = (n: string) => ATHLETES.find((a) => a.name === n)!;
-    // P734 records the legal name — Ronaldo's is "Aveiro" — so it would never
-    // link the names players actually type.
-    expect(shared.matches(byName('Pau Gasol'))).toBe(true);
-    expect(shared.matches(byName('Marc Gasol'))).toBe(true);
-    expect(shared.matches(byName('Manute Bol'))).toBe(true);
-  });
-
-  it('matches mononyms only when the athlete really goes by one name', () => {
-    const mononym = NAME_CATEGORIES.find((c) => c.label === 'Known by one name');
-    if (!mononym) return;
-    const byName = (n: string) => ATHLETES.find((a) => a.name === n)!;
-    expect(mononym.matches(byName('Neymar'))).toBe(true);
-    expect(mononym.matches(byName('Lionel Messi'))).toBe(false);
-  });
-
-  it('pairs athletes who really share a birth city', () => {
-    const shared = ORIGIN_CATEGORIES.find((c) => c.label === 'Shares a birth city');
-    if (!shared) return;
-    const byName = (n: string) => ATHLETES.find((a) => a.name === n)!;
-    // LeBron James and Stephen Curry were both born in Akron.
-    expect(byName('LeBron James').birthCity).toBe(byName('Stephen Curry').birthCity);
-    expect(shared.matches(byName('LeBron James'))).toBe(true);
-  });
-
-  it('never matches an athlete whose underlying fact is missing', () => {
-    const dual = ORIGIN_CATEGORIES.find((c) => c.label === 'Dual national');
-    const capital = ORIGIN_CATEGORIES.find((c) => c.label === 'Born in a capital');
-    for (const athlete of ATHLETES.filter((a) => a.citizenships === undefined)) {
-      expect(dual?.matches(athlete) ?? false).toBe(false);
-    }
-    for (const athlete of ATHLETES.filter((a) => a.bornInCapital === undefined)) {
-      expect(capital?.matches(athlete) ?? false).toBe(false);
     }
   });
 });

@@ -1,11 +1,11 @@
 import type { Category, CategoryGroup } from './categories';
-import { colsForSports, questionKeys, rowsForSports } from './categories';
+import { DECADE, colsForSports, questionKeys, rowsForSports } from './categories';
 import type { Level } from './levels';
 import { famousCount } from './fame';
-import { COLUMN_SPORTS, LEVELS, MAX_ROWS_PER_GROUP, SPELLING_BOARDS, THEMED_FROM, levelAt } from './levels';
+import { COLUMN_SPORTS, DECADE_BOARDS, LEVELS, MAX_ROWS_PER_GROUP, SPELLING_BOARDS, THEMED_FROM, levelAt } from './levels';
 import { poolFor } from './pools';
 import { hashString, mulberry32, shuffle } from './rng';
-import { findThemedRow } from './themes';
+import { DECADE_THEMES, findThemedRow } from './themes';
 
 export interface Board {
   /** Puzzle number, 1-based from the epoch. */
@@ -49,19 +49,42 @@ export function rowsForLevel(level: Level): Category[] {
   return rows;
 }
 
-const REDRAWS = 20;
-/** Draws held to fresh questions only, before a repeat is allowed at all. */
-const FRESH_DRAWS = 8;
+const REDRAWS = 40;
+
+/** What a board may contain, as opposed to which rows it happens to draw. */
+interface Allowed {
+  spelling: boolean;
+  decade: boolean;
+  /** Give up rather than ask a question from the days around it. */
+  freshOnly: boolean;
+}
+
+/** Draws held to every rule, before a repeat or an unplanned spelling or decade row is allowed. */
+const FRESH_DRAWS = 16;
 
 /**
  * The rows for a board, redrawn from the next seed when the rows picked so far
  * leave nothing for the next one: nothing fresh in the first few draws, nothing
  * at all after that. As repeatable as the first draw.
+ *
+ * Whether the board gets a spelling row or a decade is settled once, before any
+ * draw, and holds unless the board cannot be filled that way. Settling it again
+ * each time would favour whichever is easier to fill, and spelling always is:
+ * it crept from half of the boards to two thirds.
  */
 function drawRows(number: number, variant: number, recent: ReadonlySet<string>): Category[] {
+  const coin = mulberry32(hashString(`allowed:${number}:${variant}`));
+  const spelling = coin() < SPELLING_BOARDS;
+  const decade = coin() < DECADE_BOARDS;
   for (let attempt = 0; attempt < REDRAWS; attempt++) {
     const seed = `board:${number}:${variant}${attempt > 0 ? `:${attempt}` : ''}`;
-    const rows = tryRows(seed, recent, attempt < FRESH_DRAWS);
+    const rows = tryRows(
+      seed,
+      recent,
+      attempt < FRESH_DRAWS
+        ? { spelling, decade, freshOnly: true }
+        : { spelling: attempt % 2 === 0, decade: true, freshOnly: false },
+    );
     if (rows) return rows;
   }
   throw new Error(`No board could be drawn for ${number}:${variant} with the current roster.`);
@@ -85,24 +108,18 @@ export function nested(a: Category, b: Category, cols: readonly Category[]): boo
 
 /** Rows about how a name is spelled rather than about the athlete. */
 export function isSpelling(row: Category): boolean {
-  return row.group === 'letter' || row.group === 'name';
+  return row.group === 'letter';
 }
 
-/** The theme with the tightest questions, kept for the last row. */
+/** The theme with the tightest questions, kept for the last two rows. */
 const CLOSER: CategoryGroup = 'switched';
 
-/** The two themes with a deep stock of questions narrow enough for row four. */
-const FOURTH_ROW: readonly CategoryGroup[] = ['club-era', 'club-prize'];
-
 /**
- * Whether using a theme now would leave a later row with nothing to ask. A
- * theme appears once a board and every row must be tighter than the last, so a
- * board that spends its narrow themes early runs dry at the bottom.
+ * The themes with a deep stock of questions narrow enough for row four. At
+ * least one is kept back for it: a theme appears once a board and every row
+ * must be tighter than the last, so spending them early runs the board dry.
  */
-function neededLater(theme: CategoryGroup, depth: number, full: (group: CategoryGroup) => boolean): boolean {
-  if (theme === CLOSER) return depth < LEVELS.length;
-  return depth < THEMED_FROM && FOURTH_ROW.includes(theme) && FOURTH_ROW.some((group) => group !== theme && full(group));
-}
+const FOURTH_ROW: readonly CategoryGroup[] = ['club-prize', 'club-role'];
 
 /**
  * Draws one board's rows. With `freshOnly` it gives up rather than ask a
@@ -112,7 +129,7 @@ function neededLater(theme: CategoryGroup, depth: number, full: (group: Category
  * are shared questions, with spelling rationed: it is the largest family by
  * far, and left to chance it would be most of what a player sees.
  */
-function tryRows(seed: string, recent: ReadonlySet<string>, freshOnly: boolean): Category[] | undefined {
+function tryRows(seed: string, recent: ReadonlySet<string>, { spelling, decade, freshOnly }: Allowed): Category[] | undefined {
   const cols = colsForSports(COLUMN_SPORTS);
   const rng = mulberry32(hashString(seed));
 
@@ -120,11 +137,10 @@ function tryRows(seed: string, recent: ReadonlySet<string>, freshOnly: boolean):
   // before any row is drawn so it cannot depend on what happened to fit.
   const openRows = LEVELS.filter((level) => level.depth < THEMED_FROM).map((level) => level.depth);
   const [themedDepth, spellingDepth] = shuffle(openRows, rng);
-  const spelling = rng() < SPELLING_BOARDS;
 
   const rows: Category[] = [];
   const perGroup = new Map<CategoryGroup, number>();
-  const usedParts = new Set<string>();
+  const usedParts = new Set<string>(decade ? [] : [DECADE]);
   let ceiling = Infinity;
 
   for (const level of LEVELS) {
@@ -136,7 +152,13 @@ function tryRows(seed: string, recent: ReadonlySet<string>, freshOnly: boolean):
       // overlap and stay well stocked.
       rowFloor(row, cols) < ceiling &&
       rows.every((chosen) => !nested(row, chosen, cols));
-    const skip = (theme: CategoryGroup) => full(theme) || neededLater(theme, level.depth, full);
+    const early = level.depth < THEMED_FROM;
+    const noDecade = usedParts.has(DECADE);
+    const skip = (theme: CategoryGroup) =>
+      full(theme) ||
+      (theme === CLOSER && early) ||
+      (early && FOURTH_ROW.includes(theme) && FOURTH_ROW.some((other) => other !== theme && full(other))) ||
+      (noDecade && DECADE_THEMES.includes(theme));
     const fresh = (row: Category) => !questionKeys(row).some((key) => recent.has(key)) && fits(row);
 
     let shared: Category[] = [];
