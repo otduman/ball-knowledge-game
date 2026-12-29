@@ -20,6 +20,7 @@ import {
   shareText,
   SIDES,
   startRun,
+  strongerSide,
   themeFor,
   verdictOf,
 } from '../engine/daily';
@@ -73,9 +74,6 @@ function dab(icon: 'share' | 'list' | 'next', text: string, act: (label: HTMLEle
   node.addEventListener('click', () => act(label));
   return node;
 }
-
-/** How the score out of 100 is made, under the score. */
-const HOW = '×2 for the lighter side. 100 = the five rarest names.';
 
 /** The daily run on the page: two questions, five names, and what the scale says at the end. */
 class Game {
@@ -131,6 +129,7 @@ class Game {
     byId('brand').textContent = this.practice ? 'Ball Knowledge · Practice' : `Ball Knowledge · No. ${this.day}`;
     if (this.ended) return this.renderEnd();
 
+    byId('scale').setAttribute('aria-label', 'A painted balance scale. It tips toward the sport you have named rarer players for.');
     byId('title').textContent = themeFor(this.day).title;
     byId('line').textContent = 'Go for rare names. The lighter side scores ×2.';
     this.play.replaceChildren(el('div', { className: 'sides' }, SIDES.map((sport) => this.side(sport))), this.foot());
@@ -217,8 +216,8 @@ class Game {
       this.ended = true;
       this.render();
       const score = scoreOf(next);
-      countUp(this.play.querySelector('.score strong') as HTMLElement, 0, score.rating, 900);
-      byId('said').textContent = `${verdictOf(score).title}. ${score.rating} out of 100.`;
+      countUp(this.play.querySelector('.score strong') as HTMLElement, 0, score.total, 900);
+      byId('said').textContent = `${score.total} points. ${verdictOf(score).title}. ${verdictOf(score).line}`;
     }, LAST_LOOK_MS);
   }
 
@@ -241,6 +240,8 @@ class Game {
     const verdict = verdictOf(score);
     byId('title').textContent = verdict.title;
     byId('line').textContent = verdict.line;
+    this.scale.rank(score.total, strongerSide(this.run));
+    byId('scale').setAttribute('aria-label', `A painted hill of a hundred players, by estimate, from Bench to GOAT. You are at ${score.total} points: ${verdict.title}.`);
 
     const sum = (sport: SportId) => {
       const node = el('div', { className: `sum ${sport}` }, [
@@ -255,12 +256,12 @@ class Game {
       el('div', { className: 'sums' }, [
         sum('football'),
         el('div', { className: 'score' }, [
-          el('strong', { text: String(score.rating) }),
-          el('span', { text: 'out of 100' }),
+          el('strong', { text: String(score.total) }),
+          el('span', { text: 'points' }),
         ]),
         sum('nba'),
       ]),
-      el('p', { className: 'advice', text: HOW }),
+      el('p', { className: 'advice', text: verdict.next }),
       el('div', { className: 'actions' }, [
         dab('share', 'Share', (label) => void this.share(label)),
         dab('list', 'Answers', () => this.openAnswers()),

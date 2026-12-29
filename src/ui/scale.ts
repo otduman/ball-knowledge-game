@@ -2,6 +2,7 @@ import type { SportId } from '../data/types';
 import { SIDES } from '../engine/daily';
 import { LEAST_POINTS } from '../engine/scoring';
 import geo from '../paint/geo.json';
+import { Hill } from './hill';
 import type { Layout } from './layout';
 import { loadPaint } from './paint';
 
@@ -14,6 +15,8 @@ export interface Weighing {
   drop(sport: SportId, points: number): void;
   /** Puts balls straight in at rest, for a run picked up where it was left. */
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void;
+  /** The run is over: the scale makes way for the hill, with you on it. `fill` brings the scale back. */
+  rank(total: number, stronger: SportId): void;
   /** Called when a ball lands. */
   onLand: (sport: SportId, points: number) => void;
 }
@@ -94,6 +97,8 @@ export class Scale implements Weighing {
   private specks: Speck[] = [];
   private labels: Label[] = [];
 
+  private readonly hill = new Hill();
+
   private last = 0;
   private sinceRepaint = 0;
   private painting = 0;
@@ -145,6 +150,7 @@ export class Scale implements Weighing {
 
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void {
     this.bowls = { football: emptyBowl(), nba: emptyBowl() };
+    this.hill.clear();
     this.tilt = this.tiltSpeed = this.flood = 0;
     const tell = this.onLand;
     this.onLand = () => {};
@@ -154,6 +160,11 @@ export class Scale implements Weighing {
     }
     this.settle();
     this.onLand = tell;
+  }
+
+  rank(total: number, stronger: SportId): void {
+    this.hill.begin(total, stronger);
+    if (this.still.matches) this.settle();
   }
 
   private settle(): void {
@@ -195,6 +206,7 @@ export class Scale implements Weighing {
   }
 
   private step(dt: number): void {
+    this.hill.step(dt);
     const lean = clamp((this.weight('nba') - this.weight('football')) / FULL_TIP, -1, 1);
     const pull = (lean * 0.25 - this.tilt) * 26 - this.tiltSpeed * 2.6;
     this.tiltSpeed += pull * dt;
@@ -353,6 +365,20 @@ export class Scale implements Weighing {
     ctx.setTransform(density, 0, 0, density, 0, 0);
     this.ground(density);
 
+    const { arrived } = this.hill;
+    if (arrived > 0) {
+      ctx.fillStyle = `rgb(11 12 13 / ${0.42 * arrived})`;
+      ctx.fillRect(0, 0, (this.page as Layout).width, (this.page as Layout).height);
+      const ball = this.image(`ball_${this.hill.sport}0_${this.painting}`);
+      this.hill.draw(ctx, (this.page as Layout).hill, density, ball);
+    }
+    if (arrived < 1) this.drawScale(1 - arrived);
+    this.drawSplash();
+  }
+
+  private drawScale(alpha: number): void {
+    const { ctx } = this;
+    ctx.globalAlpha = alpha;
     this.piece('stand', 0);
     const [px, py] = this.place(PIVOT_X, PIVOT_Y);
     ctx.save();
@@ -362,7 +388,12 @@ export class Scale implements Weighing {
     this.piece('beam', this.painting);
     ctx.restore();
     for (const sport of SIDES) this.drawBowl(sport);
+    ctx.globalAlpha = 1;
+  }
 
+  /** Paint thrown up by a ball, and what the ball was worth. */
+  private drawSplash(): void {
+    const { ctx } = this;
     for (const p of this.specks) {
       const speed = Math.hypot(p.vx, p.vy) || 1;
       ctx.globalAlpha = Math.min(1, p.left * 3);
@@ -451,7 +482,7 @@ export class Scale implements Weighing {
     const r = ball.radius * geo.k * size;
 
     ctx.save();
-    ctx.globalAlpha = ball.alpha;
+    ctx.globalAlpha *= ball.alpha;
     if (ball.landed && !ball.gone) {
       const shadow = ctx.createRadialGradient(x, y + r * 0.75, 1, x, y + r * 0.75, r * 1.25);
       shadow.addColorStop(0, '#0b0908cc');

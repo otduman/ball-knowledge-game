@@ -30,5 +30,12 @@ describe('the layout', () => {
     expect(page.size).toBeGreaterThan(0.2);
     expect(page.left + (x + w / 2) * page.size).toBeCloseTo(page.width / 2, -1);
     expect(foot).toBeLessThanOrEqual(page.height - (wide ? 80 : 230));
+
+    // The hill at the end stays on the page, with room over it for your ball.
+    const { left, width, base, tall, ball } = page.hill;
+    expect(tall).toBeGreaterThan(60);
+    expect(base - tall - 3 * ball).toBeGreaterThan(wide ? 0 : 110);
+    expect(left).toBeGreaterThanOrEqual(wide ? 250 : 14);
+    expect(left * 2 + width).toBeCloseTo(page.width);
   });
 });

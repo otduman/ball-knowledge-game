@@ -53,10 +53,13 @@ Vitest 4 become available.
 They live in [src/engine/daily.ts](src/engine/daily.ts).
 
 - Five names, at least one in each sport. A wrong name uses one up and weighs nothing.
-- A right name is worth 30 to 100, by how well known it is among the right answers
-  to the same question: the best known is 30, the least known 100. The first steps away
-  from the famous names pay the most.
-- The score is both sides added up, plus the lighter side again, out of 100.
+- A right name is worth 10 to 100, by how well known it is among the right answers
+  to the same question: the best known is 10, the least known 100.
+- The score is both sides added up, plus the lighter side again. Every hundred points is a
+  level: Bench, Starter, All-Star, MVP, GOAT.
+- The end shows your score on a painted hill of a hundred players, with a ball of your
+  stronger sport. The hundred are an estimate (`src/engine/crowd.ts`, made by
+  `scripts/estimate-crowd.ts`) and the page says so: nobody's scores are collected.
 - A new theme starts at midnight UTC. They come round in the order they are listed in
   [src/data/daily.ts](src/data/daily.ts), 21 of them, so three weeks pass before a repeat.
   Adding one changes which theme falls on which day, today included.

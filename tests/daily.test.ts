@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Question } from '../src/data/daily';
 import { statFor, THEMES } from '../src/data/daily';
 import type { Athlete, SportId } from '../src/data/types';
-import { answersTo, canPick, isOver, pick, picksLeft, readsOf, scoreOf, shareText, startRun, themeFor, verdictOf } from '../src/engine/daily';
+import { answersTo, canPick, isOver, pick, picksLeft, readsOf, scoreOf, shareText, startRun, strongerSide, themeFor, verdictOf } from '../src/engine/daily';
+import { beats, CROWD } from '../src/engine/crowd';
 import type { Run } from '../src/engine/daily';
 import { isFamous } from '../src/engine/fame';
 import { searchAthletes } from '../src/engine/search';
@@ -47,14 +48,14 @@ describe('the questions', () => {
   it('pay 10 for the most obvious answer and 100 for the rarest', () => {
     for (const q of QUESTIONS) {
       const list = answersTo(q);
-      expect(list[0]?.points, q.id).toBe(30);
+      expect(list[0]?.points, q.id).toBe(10);
       expect(list.at(-1)?.points, q.id).toBe(100);
     }
   });
 
   it('treat the top of a famous ranking as obvious', () => {
     const goals = answersTo(THEMES[0]?.football as Question);
-    expect(goals.find((a) => a.athlete.name === 'Alan Shearer')?.points).toBe(30);
+    expect(goals.find((a) => a.athlete.name === 'Alan Shearer')?.points).toBe(10);
   });
 
   it('count who people look up now, not only lasting fame', () => {
@@ -91,7 +92,7 @@ describe('a run', () => {
     expect(canPick(run, 'nba')).toBe(true);
   });
 
-  it('counts the weaker sport twice and tops out at 100', () => {
+  it('counts the weaker sport twice', () => {
     const lists = { football: answersTo(theme.football), nba: answersTo(theme.nba) };
     const run = play(
       ['football', right('football', -1)], ['football', right('football', -2)], ['football', right('football', -3)],
@@ -102,33 +103,37 @@ describe('a run', () => {
     expect(isOver(run)).toBe(true);
     expect(score.nba).toBe(nba);
     expect(score.bonus).toBe(Math.min(score.football, score.nba));
-    expect(score.rating).toBeGreaterThan(90);
-    expect(score.rating).toBeLessThanOrEqual(100);
+    expect(score.total).toBe(score.football + 2 * score.nba);
+    expect(verdictOf(score).title).toBe('GOAT');
   });
 
-  it('does not punish right answers that everyone knows, but pays rare ones far more', () => {
-    const five = (at: number) => scoreOf(play(
-      ['football', right('football', at)], ['football', right('football', at + 1)], ['football', right('football', at + 2)],
-      ['nba', right('nba', at)], ['nba', right('nba', at + 1)],
-    )).rating;
-    expect(five(0)).toBeGreaterThanOrEqual(30);
-    expect(five(0)).toBeLessThan(45);
-    expect(five(-3)).toBeGreaterThan(90);
-  });
-
-  it('says what the scale means, and does not praise a level scale with nothing on it', () => {
+  it('names the level, the way up and where that puts you', () => {
     const verdict = (football: number, nba: number) => {
       const bonus = Math.min(football, nba);
-      const total = football + nba + bonus;
-      return verdictOf({ football, nba, bonus, total, rating: Math.round(total / 7) });
+      return verdictOf({ football, nba, bonus, total: football + nba + bonus });
     };
-    expect(verdict(0, 0).title).toBe('Off day');
-    expect(verdict(30, 25)).toMatchObject({ title: 'Played it safe', line: expect.stringContaining('Dig deeper') });
-    expect(verdict(110, 100).title).toBe('All-rounder');
-    expect(verdict(190, 170).line).toContain('dug deep');
-    expect(verdict(150, 40)).toMatchObject({ title: 'Football brain', line: expect.stringContaining('deeper on the NBA') });
-    expect(verdict(40, 150)).toMatchObject({ title: 'NBA brain', line: expect.stringContaining('deeper on football') });
-    expect(verdict(150, 0).title).toBe('Football only');
+    expect(verdict(0, 0)).toEqual({ title: 'Bench', line: 'Everyone starts somewhere.', next: '100 more for Starter' });
+    expect(verdict(33, 33).title).toBe('Bench');
+    expect(verdict(40, 30)).toMatchObject({ title: 'Starter', next: '100 more for All-Star' });
+    expect(verdict(110, 45)).toMatchObject({ title: 'All-Star', line: expect.stringMatching(/^Better than \d+ in 100 players \(estimate\)$/) });
+    expect(verdict(45, 210)).toMatchObject({ title: 'MVP', next: '100 more for GOAT' });
+    expect(verdict(150, 130)).toMatchObject({ title: 'GOAT', next: 'Nobody ranks higher' });
+    expect(verdict(500, 200).line).toContain('Better than 99 in 100');
+  });
+
+  it('marks you with a ball of your stronger sport, the last one named on a tie', () => {
+    const [obvious, rare] = [0, 5];
+    const name = (sport: 'football' | 'nba', at: number) => [sport, answersTo(themeFor(1)[sport])[at]?.athlete as Athlete] as const;
+    expect(strongerSide(play([...name('football', rare)], [...name('nba', obvious)]))).toBe('football');
+    expect(strongerSide(play([...name('football', obvious)], [...name('nba', rare)]))).toBe('nba');
+    expect(strongerSide(play([...name('football', obvious)], [...name('nba', obvious)]))).toBe('nba');
+  });
+
+  it('has a crowd of a hundred, in order', () => {
+    expect(CROWD).toHaveLength(100);
+    expect([...CROWD].sort((a, b) => a - b)).toEqual(CROWD);
+    expect(beats(0)).toBe(0);
+    expect(beats(CROWD[50] as number)).toBeLessThanOrEqual(50);
   });
 
   it('never names an answer when shared', () => {

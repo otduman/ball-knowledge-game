@@ -15,6 +15,7 @@ const BODY = /<body[^>]*>([\s\S]*?)<\/body>/.exec(html)?.[1] ?? '';
 class InstantScale implements Weighing {
   dropped: Array<[SportId, number]> = [];
   filled = 0;
+  ranked: [number, SportId] | null = null;
   onLand: Weighing['onLand'] = () => {};
   drop(sport: SportId, points: number): void {
     this.dropped.push([sport, points]);
@@ -22,6 +23,10 @@ class InstantScale implements Weighing {
   }
   fill(balls: readonly unknown[]): void {
     this.filled = balls.length;
+    this.ranked = null;
+  }
+  rank(total: number, stronger: SportId): void {
+    this.ranked = [total, stronger];
   }
 }
 
@@ -125,14 +130,18 @@ describe('the game on the page', () => {
 
   it('ends with a score, a verdict and the streak, and is still there on reload', () => {
     playAll();
-    const rating = String(scoreOf(loadRun(1)).rating);
-    expect(text('.score strong')).toBe(rating);
+    const total = String(scoreOf(loadRun(1)).total);
+    expect(text('.score strong')).toBe(total);
+    const { football, nba } = scoreOf(loadRun(1));
+    expect(scale.ranked).toEqual([Number(total), football > nba ? 'football' : 'nba']);
+    expect(text('#line')).toContain('estimate');
     expect(text('.next')).toContain('1 day streak');
     expect(text('.next')).toContain('Next in 12h');
     const title = text('#title');
     mount();
     expect(scale.filled).toBe(5);
-    expect(text('.score strong')).toBe(rating);
+    expect(scale.ranked?.[0]).toBe(Number(total));
+    expect(text('.score strong')).toBe(total);
     expect(text('#title')).toBe(title);
   });
 
@@ -160,5 +169,6 @@ describe('the game on the page', () => {
     expect(window.localStorage.length).toBe(0);
     ($('.actions button:nth-of-type(3)') as HTMLElement).click();
     expect(text('#title')).toBe(themeFor(2).title);
+    expect(scale.ranked).toBeNull();
   });
 });

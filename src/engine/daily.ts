@@ -3,6 +3,7 @@ import { statFor, THEMES } from '../data/daily';
 import { athleteById } from '../data/rosters';
 import type { Athlete, SportId } from '../data/types';
 import viewsJson from '../data/views.json';
+import { beats } from './crowd';
 import { fameOf } from './fame';
 import { rarityScore } from './scoring';
 import { storage } from './storage';
@@ -10,12 +11,6 @@ import { storage } from './storage';
 /** Picks for the whole run, spread over both sports however the player likes. */
 export const PICKS = 5;
 export const SIDES: readonly SportId[] = ['football', 'nba'];
-
-/**
- * The most a run can score, for the score out of 100: five rarest answers split
- * 3 and 2, with the weaker side counted twice.
- */
-const PERFECT = 700;
 
 export interface Answer {
   athlete: Athlete;
@@ -120,9 +115,8 @@ export interface Score {
   nba: number;
   /** The weaker sport, counted a second time. */
   bonus: number;
+  /** The score: both sides added up, the weaker one twice. */
   total: number;
-  /** Ball Knowledge score, 0 to 100. */
-  rating: number;
 }
 
 export function scoreOf(run: Run): Score {
@@ -130,8 +124,14 @@ export function scoreOf(run: Run): Score {
   const football = sum('football');
   const nba = sum('nba');
   const bonus = Math.min(football, nba);
-  const total = football + nba + bonus;
-  return { football, nba, bonus, total, rating: Math.round((total / PERFECT) * 100) };
+  return { football, nba, bonus, total: football + nba + bonus };
+}
+
+/** The side you did better on. The last name decides a tie. */
+export function strongerSide(run: Run): SportId {
+  const { football, nba } = scoreOf(run);
+  if (football === nba) return run.picks[run.picks.length - 1]?.sport ?? 'football';
+  return football > nba ? 'football' : 'nba';
 }
 
 /** The side that counts twice as things stand. None while they weigh the same. */
@@ -141,31 +141,35 @@ export function lighterSide(weight: Partial<Record<SportId, number>>): SportId |
   return football < nba ? 'football' : 'nba';
 }
 
+/**
+ * What a score is called, one level per hundred points. A score out of 100 read
+ * like a failed exam: five rare names are nearly out of reach, so a good run
+ * came out at 40.
+ */
+export const LEVELS = [
+  { from: 0, title: 'Bench' },
+  { from: 100, title: 'Starter' },
+  { from: 200, title: 'All-Star' },
+  { from: 300, title: 'MVP' },
+  { from: 400, title: 'GOAT' },
+] as const;
+
 export interface Verdict {
+  /** The level reached. */
   title: string;
-  /** What the scale says about you. */
+  /** Where that puts you among other players, by estimate. */
   line: string;
+  /** The way to the next level. */
+  next: string;
 }
 
-/** Below this a level scale only means that both sides are light. */
-const LIGHT = 40;
-const HEAVY = 65;
-
-export function verdictOf({ football, nba, rating }: Score): Verdict {
-  if (football + nba === 0) {
-    return { title: 'Off day', line: 'None of your five names were on the lists.' };
-  }
-  const level = Math.min(football, nba) >= 0.6 * Math.max(football, nba);
-  if (level) {
-    if (rating < LIGHT) return { title: 'Played it safe', line: 'Balanced, but light. Dig deeper for rarer names.' };
-    const line = rating < HEAVY ? 'You know both sports about equally well.' : 'You dug deep in both sports.';
-    return { title: 'All-rounder', line };
-  }
-  if (nba === 0) return { title: 'Football only', line: 'None of your NBA names counted.' };
-  if (football === 0) return { title: 'NBA only', line: 'None of your football names counted.' };
-  return football > nba
-    ? { title: 'Football brain', line: 'You know football better. Dig deeper on the NBA.' }
-    : { title: 'NBA brain', line: 'You know the NBA better. Dig deeper on football.' };
+export function verdictOf(score: Score): Verdict {
+  const { title } = [...LEVELS].reverse().find(({ from }) => score.total >= from) ?? LEVELS[0];
+  const above = LEVELS.find(({ from }) => from > score.total);
+  const next = above ? `${above.from - score.total} more for ${above.title}` : 'Nobody ranks higher';
+  const beaten = beats(score.total);
+  const line = beaten ? `Better than ${beaten} in 100 players (estimate)` : 'Everyone starts somewhere.';
+  return { title, line, next };
 }
 
 const ICON: Record<SportId, string> = { football: '⚽', nba: '🏀' };
@@ -175,11 +179,11 @@ export function shareText(run: Run, link: string): string {
   const score = scoreOf(run);
   const marks = SIDES.map(
     (sport) =>
-      `${ICON[sport]} ${score[sport]} ${picksIn(run, sport)
-        .map((p) => (!p.answer ? '⬜' : p.answer.points >= 80 ? '🟪' : p.answer.points >= 55 ? '🟦' : '🟩'))
+      `${ICON[sport]} ${score[sport]}${lighterSide(score) === sport ? ' ×2' : ''} ${picksIn(run, sport)
+        .map((p) => (!p.answer ? '⬜' : p.answer.points >= 70 ? '🟪' : p.answer.points >= 40 ? '🟦' : '🟩'))
         .join('')}`,
   );
-  return [`Ball Knowledge No. ${run.day}: ${score.rating}/100`, ...marks, verdictOf(score).title, link].join('\n').trim();
+  return [`Ball Knowledge No. ${run.day}: ${score.total} points, ${verdictOf(score).title}`, ...marks, link].join('\n').trim();
 }
 
 /* ---- kept in the browser ---- */

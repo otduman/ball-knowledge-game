@@ -17,6 +17,7 @@ html, body {
   background: var(--night);
   color: var(--paper);
   font: 500 17px/1.2 var(--text);
+  font-variant-numeric: lining-nums;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -190,63 +191,86 @@ p.next b { display: block; color: var(--paper); }
 
 /* ---- a laptop: the scale full height, a sport down each side ---- */
 .wide #game { max-width: none; display: block; }
+/* Quiets the brushwork behind the words, which is lighter here than on a phone. */
+.wide #game::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(520px 430px at 130px 130px, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(460px 420px at 90px 100%, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(460px 420px at calc(100% - 90px) 100%, #0b0c0dc4, #0b0c0d00);
+}
+.wide.ended #game::before { background:
+    radial-gradient(520px 430px at 130px 130px, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(460px 420px at 90px 100%, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(460px 420px at calc(100% - 90px) 100%, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(460px 460px at calc(100% - 110px) 150px, #0b0c0dc4, #0b0c0d00); }
+.wide #play { position: static; }
 .wide header { position: absolute; left: 56px; top: 36px; width: 330px; padding: 0; }
-.wide #brand { font-size: 17px; }
+.wide #brand { font-size: 20px; color: var(--paper); }
 .wide #title { margin-top: 10px; font-size: 92px; }
-.wide #line { max-width: 250px; margin-top: 14px; font-size: 20px; line-height: 1.3; }
+.wide #line { max-width: 310px; margin-top: 14px; font-size: 26px; font-weight: 700; line-height: 1.2; color: var(--paper); }
 .wide .side, .wide .sum { position: absolute; bottom: 40px; width: 300px; }
 .wide .football { left: 56px; }
 .wide .nba { right: 56px; }
-.wide .names { font-size: 20px; line-height: 1.3; }
-.wide .question { min-height: 0; margin: 14px 0 12px; font-size: 42px; }
+.wide .names { font-size: 25px; line-height: 1.22; }
+.wide .names b { font-weight: 700; opacity: .85; }
+.wide .names .wrong { opacity: .75; }
+.wide .question { min-height: 0; margin: 14px 0 12px; font-size: 46px; text-shadow: 0 2px 0 #0009; }
 .wide .add { gap: 18px; min-height: 96px; }
 .wide .plus { transform: scale(1.15); }
 .wide .side:hover .plus { transform: scale(1.24); }
 .wide .side:active .plus { transform: scale(1.05); }
 .wide .total { font-size: 72px; }
-.wide .foot { position: absolute; left: 0; right: 0; bottom: 30px; font-size: 19px; }
+.wide .foot { position: absolute; left: 0; right: 0; bottom: 30px; font-size: 24px; font-weight: 700; color: var(--paper); }
 
 .wide .weight { gap: 14px; margin-top: 12px; }
 .wide .twice { padding: 4px 10px 3px; font-size: 34px; }
 .wide .sum strong { font-size: 92px; line-height: .9; }
-.wide .sum > span:last-child, .wide .score span { font-size: 20px; }
+.wide .sum > span:last-child, .wide .score span { font-size: 25px; }
 .wide .score { position: absolute; right: 56px; top: 40px; text-align: right; }
 .wide .score strong { font-size: 190px; line-height: .84; }
-.wide .advice { position: absolute; right: 56px; top: 246px; width: 250px; margin: 0; font-size: 19px; line-height: 1.3; text-align: right; text-wrap: balance; }
+.wide .advice { position: absolute; right: 56px; top: 252px; width: 270px; margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; color: var(--paper); text-align: right; text-wrap: balance; }
 .wide .actions { position: absolute; left: 50%; bottom: 14px; gap: 30px; white-space: nowrap; transform: translateX(-50%); }
-.wide .dab { font-size: 17px; }
-.wide p.next { font-size: 16px; text-align: left; }
+.wide .dab { font-size: 21px; }
+.wide p.next { font-size: 20px; text-align: left; color: var(--paper); }
 
 .wide #typing { padding: 120px calc(50% - 340px) 0; }
 .wide #typing-close { right: calc(50% - 352px); top: 110px; }
 .wide #ask { font-size: 46px; }
-.wide #rule { margin-top: 8px; font-size: 19px; }
+.wide #rule { margin-top: 8px; font-size: 24px; color: var(--paper); }
 .wide #name { height: 84px; margin-top: 20px; font-size: 68px; }
 .wide #underline { height: 28px; margin: -8px -18px 6px; background-size: 100% 46px; }
-.wide #tip { font-size: 19px; }
+.wide #tip { font-size: 24px; color: var(--paper); }
 .wide #matches button { height: 58px; font-size: 36px; }
 .wide #matches img { width: 42px; height: 42px; }
 
 .wide #answers-page { padding: 44px max(56px, calc(50% - 500px)) 150px; }
 .wide #answers h2 { font-size: 64px; }
-.wide #answers-page > p { margin-bottom: 26px; font-size: 19px; }
+.wide #answers-page > p { margin-bottom: 26px; font-size: 22px; color: var(--paper); text-wrap: pretty; }
 .wide #lists { gap: 72px; }
 .wide #lists h3 { min-height: 0; margin-bottom: 14px; font-size: 36px; }
 .wide #lists ul { columns: 2; column-gap: 32px; }
+.wide #lists li { font-size: 20px; }
+.wide #lists b { opacity: .85; }
 
 /* A phone on its side. */
+.wide.short #game::before { opacity: .6; }
 .short header { top: 20px; }
 .short #title { margin-top: 4px; font-size: 54px; }
-.short #line { margin-top: 8px; font-size: 18px; }
+.short #line { margin-top: 6px; font-size: 22px; }
 .short .side, .short .sum { bottom: 18px; }
-.short .question { margin: 8px 0 4px; font-size: 32px; }
-.short .names { font-size: 18px; line-height: 1.2; }
+.short .question { margin: 8px 0 4px; font-size: 34px; }
+.short .names { font-size: 21px; line-height: 1.15; }
 .short .add { min-height: 80px; }
 .short .plus { transform: none; }
 .short .total, .short .sum strong { font-size: 56px; }
 .short .score { top: 20px; }
 .short .score strong { font-size: 110px; }
-.short .advice { top: 146px; font-size: 17px; }
+.short .advice { top: 150px; font-size: 20px; }
+.short .foot { font-size: 21px; }
+.short .dab { font-size: 18px; }
 .short .foot { bottom: 14px; }
 .short .actions { bottom: 4px; }
 .short #typing { padding-top: 18px; }
