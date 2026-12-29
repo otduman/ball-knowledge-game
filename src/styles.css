@@ -1,1342 +1,248 @@
+/* The page is laid out in its own units and scaled to the window by main.ts, so
+   sizes here are relative to a 390-wide phone or a 760-high laptop. */
 :root {
-  color-scheme: light dark;
-
-  --paper: #f2cdbf;
-  --paper-lite: #fbe7df;
-  --card: #ffffff;
-  --ink: #16110f;
-  --ink-soft: #7a625a;
-  --hit: #0f5e48;
-  --miss: #a32b14;
-  --rule: rgba(22, 17, 15, 0.22);
-
-  /* Derived tints kept as variables so the dark palette is a single block
-     rather than a hunt through every rule that hardcoded an ink alpha. */
-  --dots: rgba(22, 17, 15, 0.045);
-  --faint: rgba(22, 17, 15, 0.3);
-  --dotted: rgba(22, 17, 15, 0.45);
-  --miss-wash: rgba(163, 43, 20, 0.09);
-  --scrim: rgba(22, 17, 15, 0.55);
-
-  /* One colour per sport, carried from the column heading to every answer
-     under it. The -ink shades are for text, which needs more contrast than a
-     4px stripe does. */
-  --football: #1f8a63;
-  --football-ink: #146b4b;
-  --nba: #e2711d;
-  --nba-ink: #a9520f;
-  --on-hit: #ffffff;
-
-  /* Tickets */
-  --ticket-edge: #16110f;
-  --ticket-done: #ffffff;
-  --perforation: rgba(22, 17, 15, 0.42);
-  --slot: rgba(255, 255, 255, 0.32);
-  --slot-edge: rgba(22, 17, 15, 0.38);
-  --card-edge: #16110f;
-
-  /* Club bands */
-  --band-edge: rgba(22, 17, 15, 0.55);
-  --gold: #e3a82b;
-
-  /* The bottom bar and its button invert against the page in light mode. In
-     dark mode inverting again would put a floodlight at the bottom of the
-     screen, so they become raised surfaces instead. */
-  --bar-bg: #16110f;
-  --bar-fg: #f2cdbf;
-  --act-bg: #f2cdbf;
-  --act-fg: #16110f;
-  --act-edge: transparent;
-
-  --display: 'Archivo Black', Haettenschweiler, Impact, sans-serif;
-  --body: 'Archivo', system-ui, -apple-system, sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+  --night: #0b0c0d;
+  --paper: #efe6cf;
+  --poster: 'League Gothic', Impact, 'Arial Narrow', sans-serif;
+  --text: 'Alegreya Sans', 'Segoe UI', sans-serif;
 }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #16130f;
-    --paper-lite: #211c17;
-    --card: #2c251d;
-    --ink: #f4e7dd;
-    --ink-soft: #a3907f;
-    --hit: #63c99d;
-    --miss: #f2667a;
-    --rule: rgba(244, 231, 221, 0.2);
-
-    --dots: rgba(244, 231, 221, 0.035);
-    --faint: rgba(244, 231, 221, 0.28);
-    --dotted: rgba(244, 231, 221, 0.4);
-    --miss-wash: rgba(242, 102, 122, 0.14);
-    --scrim: rgba(0, 0, 0, 0.68);
-
-    --football: #3fae80;
-    --football-ink: #6fd3a6;
-    --nba: #f0902f;
-    --nba-ink: #f7ad5e;
-    --on-hit: #0e1a14;
-
-    --ticket-edge: rgba(244, 231, 221, 0.55);
-    --ticket-done: #261f19;
-    --perforation: rgba(244, 231, 221, 0.32);
-    --slot: rgba(244, 231, 221, 0.03);
-    --slot-edge: rgba(244, 231, 221, 0.3);
-    --card-edge: rgba(244, 231, 221, 0.5);
-    --band-edge: rgba(244, 231, 221, 0.5);
-
-    --bar-bg: #241e18;
-    --bar-fg: #f4e7dd;
-    --act-bg: #3a3027;
-    --act-fg: #f4e7dd;
-    --act-edge: rgba(244, 231, 221, 0.22);
-  }
-}
-
-* {
-  box-sizing: border-box;
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--paper);
+  font: 500 17px/1.2 var(--text);
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+h1, h2, h3, p, ul { margin: 0; padding: 0; font-weight: 400; }
+ul { list-style: none; }
+h1, h2, h3, .question { font-family: var(--poster); text-transform: uppercase; text-wrap: balance; }
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-}
+#stage { position: absolute; inset: 0 auto auto 0; overflow: hidden; transform-origin: 0 0; }
+#scale { position: absolute; inset: 0; width: 100%; height: 100%; }
+#wait { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+#said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-body {
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--body);
-  padding: 0 14px 92px;
-  max-width: 620px;
+/* ---- the page ---- */
+#game {
+  position: absolute;
+  inset: 0;
+  max-width: 480px;
   margin: 0 auto;
-  background-image: radial-gradient(var(--dots) 1px, transparent 1px);
-  background-size: 3px 3px;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.skip {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  background: var(--bar-bg);
-  color: var(--bar-fg);
-  padding: 10px 14px;
-  font-family: var(--mono);
-  font-size: 11px;
-  z-index: 40;
-}
-.skip:focus {
-  left: 8px;
-  top: 8px;
-}
-
-/* ---- masthead ----
-
-   A collapse-on-scroll masthead was tried here and removed. It freed 112px,
-   which was more scroll room than the page had; the page then fit the viewport,
-   the browser clamped the scroll back to zero, and the header expanded again —
-   an oscillation that pinned the page at the top. Shorter cells already put the
-   whole board on one screen, so the title is simply smaller instead. */
-.topbar {
-  padding-top: 14px;
-  margin-bottom: 14px;
-}
-
-.masthead {
-  border-bottom: 3px solid var(--ink);
-  padding-bottom: 8px;
-}
-
-h1 {
-  font-family: var(--display);
-  font-size: clamp(28px, 10vw, 52px);
-  line-height: 0.84;
-  letter-spacing: -0.035em;
-  margin: 0;
-  text-transform: uppercase;
-}
-h1 span {
-  display: block;
-}
-
-.dek {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  margin: 7px 0 0;
-}
-.dek b {
-  color: var(--ink);
-  font-weight: 700;
-}
-/* No streak yet is not worth a line of chrome. */
-#streak:empty {
-  display: none;
-}
-
-.strap {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  border-bottom: 1px solid var(--rule);
-  padding: 7px 0;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.strap b {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-/* ---- board ---- */
-
-/* Each open row is a match ticket: a stub carrying its depth, torn along a
-   perforation from a body holding the question and its two cells. The old
-   board was one grid of pale boxes where an empty cell, a filled one and a
-   heading all read at the same weight; the ticket makes each row one object
-   and lets the heading run the full width above its cells. */
-.board {
-  --stub: 34px;
-  --body-pad: 11px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: space-between;
 }
+#game[inert] { visibility: hidden; }
+header { padding: 14px 24px 0; }
+#brand { font-size: 15px; font-weight: 700; color: #efe6cfb8; }
+#title { margin-top: 4px; font-size: 62px; line-height: .86; text-shadow: 0 2px 0 #0008; }
+#line { margin-top: 5px; font-size: 18px; color: #efe6cfdd; text-shadow: 0 1px 3px #0009; }
+#play { padding: 0 18px 14px; }
 
-/* Sport headings sit over the cell columns, which start after the stub. */
-.colhead {
-  display: grid;
-  gap: 10px;
-  padding: 0 calc(var(--body-pad) + 1.5px) 0 calc(var(--stub) + var(--body-pad) + 4.5px);
-  margin-bottom: -1px;
-}
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+.side { display: flex; flex-direction: column; text-align: left; }
+.side.nba { align-items: flex-end; text-align: right; }
+.names { display: flex; flex-direction: column; font-weight: 700; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+.names b { margin: 0 6px; font-weight: 500; opacity: .75; }
+.nba .names b { margin-left: 0; }
+.names .wrong { text-decoration: line-through; opacity: .6; }
+.question { min-height: 56px; margin: 8px 0 4px; color: var(--colour); font-size: 29px; line-height: .95; letter-spacing: .01em; }
+.add { display: flex; align-items: center; gap: 12px; min-height: 80px; }
+.nba .add { flex-direction: row-reverse; }
+.total { min-width: 58px; color: var(--colour); font: 400 50px/1 var(--poster); }
 
-.head {
-  display: block;
-  text-align: center;
-  font-family: var(--display);
-  text-transform: uppercase;
-  font-size: clamp(12px, 3.6vw, 16px);
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  padding: 0 0 5px;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: help;
-}
-/* Each sport keeps its colour from the heading down to every answer under it,
-   so the two columns read apart without reading the words. */
-.head::after {
+/* A dab of paint with a plus on it, or turned to a cross to close. */
+.plus, #answers-close { position: relative; width: 80px; height: 80px; background: center / 96px no-repeat; transition: transform .15s; }
+.plus { margin: 0 -4px; }
+.plus::before, .plus::after, #answers-close::before, #answers-close::after {
   content: '';
-  display: block;
+  position: absolute;
+  left: 26px;
+  top: 37px;
+  width: 28px;
+  height: 6px;
+  border-radius: 2px;
+  background: #14100f;
+}
+.plus::after { transform: rotate(90deg); }
+.side:hover .plus { transform: scale(1.06); }
+.side:active .plus, #answers-close:active { transform: scale(.92); }
+.side:disabled { cursor: default; }
+.side:disabled .plus { display: none; }
+
+.foot { display: flex; justify-content: center; align-items: center; gap: 10px; height: 30px; color: #efe6cfcc; }
+.foot i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px #efe6cf88; }
+.foot .done { box-shadow: none; }
+
+/* ---- the end ---- */
+.sums { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; align-items: end; }
+.sum { display: flex; flex-direction: column; }
+.sum.nba { text-align: right; }
+.sum strong { margin-top: 8px; color: var(--colour); font: 400 46px/1 var(--poster); }
+.sum > span:last-child, .score span { font-weight: 700; }
+.score { text-align: center; }
+.score strong { display: block; font: 400 98px/.88 var(--poster); text-shadow: 0 3px 0 #000a; }
+.advice { margin: 12px 0 2px; text-align: center; font-size: 15.5px; color: #efe6cfcc; }
+.actions { display: flex; justify-content: space-between; align-items: center; height: 46px; }
+.actions button {
+  height: 46px;
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+.actions button:hover { text-decoration-thickness: 3px; }
+.next { font-size: 15px; line-height: 1.15; text-align: right; color: #efe6cfcc; }
+.next b { display: block; color: var(--paper); }
+.ended header, .ended #play { animation: arrive .5s; }
+@keyframes arrive { from { opacity: 0; } }
+
+/* ---- naming a player ---- */
+#typing {
+  position: absolute;
+  inset: 0;
+  padding: 22px 24px;
+  background: linear-gradient(#0b0c0df2, #0b0c0dd9 60%, #0b0c0db0);
+  animation: arrive .18s;
+}
+#ask { margin-right: 52px; color: var(--colour); font-size: 32px; line-height: .98; }
+#rule { margin-top: 5px; font-size: 16px; color: #efe6cfcc; }
+#typing-close { position: absolute; right: 12px; top: 12px; width: 48px; height: 48px; }
+#typing-close::before, #typing-close::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 22px;
+  width: 26px;
   height: 4px;
   border-radius: 2px;
-  margin-top: 5px;
-  background: var(--sport, var(--ink));
-}
-[data-sport='football'] { --sport: var(--football); }
-[data-sport='nba'] { --sport: var(--nba); }
-
-.head:focus-visible,
-.rowhead:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* Only headings that need explaining carry the affordance. Self-evident ones
-   ("Spain", "Surname F") render as plain text with no cursor or underline. */
-.head.plain,
-.rowhead.plain {
-  cursor: default;
-}
-button.head .txt,
-button.rowhead .lbl {
-  border-bottom: 1.5px dotted var(--dotted);
-  padding-bottom: 1px;
-}
-
-.ticket {
-  display: flex;
-  background: var(--paper-lite);
-  border-radius: 8px;
-  /* A ring rather than a border, so the notches below can sit on top of it. */
-  box-shadow: 0 0 0 1.5px var(--ticket-edge);
-  margin: 1.5px;
-}
-.ticket.done {
-  background: var(--ticket-done);
-}
-
-.stub {
-  position: relative;
-  flex: none;
-  width: var(--stub);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  padding: 8px 0;
-  border-right: 2px dashed var(--perforation);
-  border-radius: 8px 0 0 8px;
-}
-/* Half-circle bites at each end of the perforation, as on a real ticket. */
-.stub::before,
-.stub::after {
-  content: '';
-  position: absolute;
-  right: -8px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
   background: var(--paper);
-  box-shadow: inset 0 0 0 1.5px var(--ticket-edge);
+  transform: rotate(45deg);
 }
-.stub::before {
-  top: -8.5px;
-  clip-path: inset(50% 0 0 0);
-}
-.stub::after {
-  bottom: -8.5px;
-  clip-path: inset(0 0 50% 0);
-}
-.stub-cap {
-  font-family: var(--mono);
-  font-size: 7.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-.stub b {
-  font-family: var(--display);
-  font-size: 24px;
-  line-height: 0.9;
-  font-weight: 400;
-}
-/* A cleared row tears its stub green, so progress reads down the left edge. */
-.ticket.done .stub {
-  background: var(--hit);
-  color: var(--on-hit);
-}
-.ticket.done .stub-cap {
-  color: var(--on-hit);
-  opacity: 0.8;
-}
-
-.ticket-body {
-  flex: 1;
-  min-width: 0;
-  padding: var(--body-pad) var(--body-pad) var(--body-pad) calc(var(--body-pad) + 3px);
-}
-
-/* The kind of question sits across from the heading, not boxed above it: the
-   line it took is better spent as room inside the cells. */
-.rowhead {
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
-  width: 100%;
-  margin: 0 0 11px;
-  padding: 0;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  cursor: help;
-}
-.rowhead .tag {
-  font-family: var(--mono);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  line-height: 1.2;
-}
-/* A line of explanation already says what kind of question it is. */
-.rowhead:has(.sub) .tag {
-  display: none;
-}
-.rowhead .lbl {
-  order: -1;
-  font-family: var(--display);
-  text-transform: uppercase;
-  font-size: clamp(14px, 4.4vw, 19px);
-  line-height: 0.98;
-  letter-spacing: -0.02em;
-}
-/* The member countries, inline under the heading — the explanation belongs on
-   the board, not hidden behind a tap. */
-.rowhead .sub {
-  flex-basis: 100%;
-  font-family: var(--mono);
-  font-size: 9px;
-  line-height: 1.35;
-  letter-spacing: 0.02em;
-  color: var(--ink-soft);
-}
-
-.cells {
-  display: grid;
-  gap: 10px;
-}
-
-/* A cell holds a two-line name and a score — about 60px of content, so its
-   height comes from that rather than from a square. */
-.cell {
-  position: relative;
-  min-width: 0;
-  min-height: clamp(62px, 17vw, 76px);
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 8px;
-  cursor: pointer;
-  overflow: hidden;
-  font: inherit;
-  color: inherit;
-  background: var(--slot);
-  border: 2px dashed var(--slot-edge);
-}
-.cell:disabled {
-  cursor: default;
-}
-.cell:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-/* An empty cell is a button and should look like one: a solid disc, not a
-   faint plus sign on a box the same colour as the page. */
-.cell .plus {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--paper);
-  font-family: var(--mono);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* The colours of the clubs asked about, laid across the top like a scarf, where
-   they cost the text no width. Prizes are gold; anything else is the sport's. */
-.band {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 8px;
-  display: flex;
-}
-.band i {
-  flex: 1;
-  background: var(--sport, var(--hit));
-}
-.band i + i {
-  border-left: 1px solid var(--band-edge);
-}
-/* White clubs vanish on a white card, and black ones on a dark one. */
-.band .kit,
-.band .prize {
-  border-bottom: 1px solid var(--band-edge);
-}
-.band .kit {
-  background: linear-gradient(var(--main) 60%, var(--second) 60%);
-}
-.band .prize {
-  background: var(--gold);
-}
-
-/* Themed rows put a different question to each sport, so the question sits in
-   the cell: what it is about in bold, then the condition. */
-.cell .ask {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  max-width: 100%;
-  text-align: center;
-  text-wrap: balance;
-  overflow-wrap: break-word;
-  color: var(--ink);
-}
-.ask-main,
-.ask.equal .ask-detail {
-  font-size: clamp(13px, 3.8vw, 16px);
-  font-weight: 700;
-  line-height: 1.12;
-  color: var(--ink);
-}
-.ask-detail {
-  font-size: clamp(11px, 3vw, 12.5px);
-  font-weight: 500;
-  line-height: 1.2;
-  color: var(--ink-soft);
-}
-.asks .cell {
-  gap: 9px;
-  padding: 19px 8px 12px;
-}
-/* Questions line up along the top of a row and points along the bottom, however
-   many lines either half runs to. */
-.asks .cell.solved {
-  justify-content: flex-start;
-}
-.asks .cell.solved .stamp {
-  margin-top: auto;
-}
-.cell.solved {
-  padding-top: 18px;
-}
-/* Once answered the name takes over: the question shrinks to a caption, and a
-   rule keeps it apart from the player's first name. */
-.asks .cell.solved .ask,
-.asks .cell.dead .ask {
-  gap: 1px;
-  animation: none;
-}
-.asks .cell.solved .ask-main,
-.asks .cell.dead .ask-main,
-.asks .cell.solved .equal .ask-detail,
-.asks .cell.dead .equal .ask-detail {
-  font-size: clamp(10px, 2.9vw, 12px);
-}
-.asks .cell.solved .ask-detail,
-.asks .cell.dead .ask-detail {
-  font-size: clamp(9.5px, 2.6vw, 11px);
-}
-.asks .cell.solved .nm {
-  width: 100%;
-  padding-top: 8px;
-  border-top: 1px solid var(--rule);
-}
-
-/* An answer is a white card standing up off the ticket, edged in its sport's
-   colour. The name is the loudest thing on it. */
-.cell.solved {
-  container-type: inline-size;
-  background: var(--card);
-  border: 1.5px solid var(--card-edge);
-  box-shadow: 0 2px 0 var(--card-edge);
-}
-.cell.solved .nm {
-  font-weight: 600;
-  font-size: clamp(9.5px, 2.8vw, 12px);
-  line-height: 1.15;
-  text-align: center;
-  color: var(--ink-soft);
-  max-width: 100%;
-}
-.cell.solved .surname {
+#typing-close::after { transform: rotate(-45deg); }
+#name {
   display: block;
-  font-family: var(--display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: -0.01em;
-  /* Fitted to the cell: its width over that of the widest run of letters that
-     cannot break, which the board works out and sets as --em. A run too long to
-     fit at a readable size (Papastathopoulos in a 320px phone) wraps at the
-     soft hyphen the board put near its middle, rather than shrinking to
-     something nobody can read or splitting at whichever letter ran out of room. */
-  font-size: clamp(10.5px, calc(100cqi / (var(--em, 6) * 1.02)), 16px);
-  line-height: 1.02;
-  color: var(--ink);
-  hyphens: manual;
-  overflow-wrap: break-word;
-}
-
-.stamp {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--sport-ink, var(--hit));
-}
-[data-sport='football'] { --sport-ink: var(--football-ink); }
-[data-sport='nba'] { --sport-ink: var(--nba-ink); }
-
-.cell.dead {
-  border: 1.5px solid var(--rule);
-  background: repeating-linear-gradient(
-    45deg,
-    var(--paper-lite),
-    var(--paper-lite) 6px,
-    var(--miss-wash) 6px,
-    var(--miss-wash) 12px
-  );
-  gap: 2px;
-}
-.cell.dead .miss-nm {
-  font-size: clamp(9px, 2.7vw, 11.5px);
-  line-height: 1.25;
-  text-align: center;
-  color: var(--miss);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.cell.dead .cap {
-  font-family: var(--mono);
-  font-size: 7.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--miss);
-  opacity: 0.75;
-}
-
-@keyframes ink {
-  0% {
-    transform: scale(0.86) rotate(-3deg);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.04);
-  }
-  100% {
-    transform: scale(1) rotate(0);
-    opacity: 1;
-  }
-}
-.cell.solved > :not(.band) {
-  animation: ink 0.28s ease-out both;
-}
-/* The name lands first, then the points. Staggering the two is the difference
-   between a cell appearing and a cell being awarded. */
-.cell.solved .stamp {
-  animation-delay: 0.12s;
-}
-
-/* A refused guess. The bottom bar already flashes, but the bar is at the far
-   edge of the screen and the player is looking at the cell they aimed at. */
-@keyframes refuse {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-4px); }
-  45% { transform: translateX(3px); }
-  70% { transform: translateX(-2px); }
-}
-.cell.miss {
-  animation: refuse 300ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-  border: 2px solid var(--miss);
-  background: var(--miss-wash);
-}
-.cell.miss .plus {
-  background: var(--miss);
-}
-.cell .nofit {
-  font-family: var(--mono);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--miss);
-}
-
-/* Something has to happen under the thumb on press, or a slow board read as an
-   unresponsive one. */
-.cell:not(:disabled):active {
-  transform: scale(0.97);
-}
-.cell {
-  transition: transform 90ms ease-out, border-color 160ms ease-out;
-}
-
-/* The next row, still sealed: a dashed outline of the ticket to come. */
-.ticket.locked {
-  background: transparent;
-  box-shadow: 0 0 0 1.5px var(--perforation);
-  opacity: 0.6;
-}
-.ticket.locked .stub {
-  padding: 6px 0;
-}
-.ticket.locked .stub b {
-  font-size: 20px;
-}
-.ticket.locked .ticket-body {
-  display: flex;
-  align-items: center;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-/* ---- status bar ---- */
-.bar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--bar-bg);
-  color: var(--bar-fg);
-  /* Invisible in light mode, where the bar is already ink on paper; in dark
-     mode it is the only thing separating one dark surface from another. */
-  border-top: 1px solid var(--act-edge);
-  padding: 11px 16px calc(11px + env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  transition: background 0.2s;
-  z-index: 10;
-}
-.bar.flash-miss {
-  background: var(--miss);
-}
-.bar b {
-  font-size: 17px;
-  letter-spacing: 0;
-}
-.bar .pill {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-button.act {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  background: var(--act-bg);
-  color: var(--act-fg);
-  border: 1px solid var(--act-edge);
-  border-radius: 2px;
-  padding: 9px 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-button.act:focus-visible {
-  outline: 3px solid var(--act-bg);
-  outline-offset: 2px;
-}
-button.act-dark {
-  background: var(--bar-bg);
-  color: var(--bar-fg);
-  border-color: var(--act-edge);
+  width: 100%;
+  height: 58px;
   margin-top: 10px;
-}
-button.act-dark:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* ---- picker sheet ---- */
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
-  z-index: 20;
-}
-.scrim[hidden] {
-  display: none;
-}
-
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 21;
-  background: var(--paper);
-  border-top: 3px solid var(--ink);
-  padding: 14px 14px calc(16px + env(safe-area-inset-bottom));
-  max-height: 84vh;
-  overflow: auto;
-  max-width: 620px;
-  margin: 0 auto;
-}
-.sheet[hidden] {
-  display: none;
-}
-
-.sheet-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
-  padding: 5px 8px;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-.sheet-close:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* ---- the guess drawer, inside the open ticket ---- */
-
-/* Tapping a cell opens its ticket: a second perforation tears across under the
-   cells and the search unfolds below it, where the question and the other half
-   of the row stay in view. The rest of the board steps back while it is open. */
-.board.picking > .ticket:not(.open),
-.board.picking > .colhead {
-  opacity: 0.38;
-  transition: opacity 200ms ease-out;
-}
-/* Room to scroll the open ticket to the top of the screen even when it is the
-   last one, so a phone keyboard has somewhere to go that is not over the list. */
-.board.picking::after {
-  content: '';
-  flex: none;
-  height: 45vh;
-}
-.ticket {
-  position: relative;
-  scroll-margin-top: 10px;
-}
-
-.drawer {
-  position: relative;
-  margin: 10px calc(-1 * var(--body-pad)) 0 calc(-1 * var(--body-pad) - 3px);
-  padding: 10px var(--body-pad) 0 calc(var(--body-pad) + 3px);
-  border-top: 2px dashed var(--perforation);
-  animation: drawer-open 320ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
-}
-.drawer[hidden] {
-  display: none;
-}
-@keyframes drawer-open {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
-/* The tear meets the ticket's outer edge with the same half-circle bite the
-   stub has. Its other end runs into the stub's perforation, which needs none. */
-.drawer::after {
-  content: '';
-  position: absolute;
-  top: -8px;
-  right: -8.5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1.5px var(--ticket-edge);
-  clip-path: inset(0 50% 0 0);
-}
-
-.drawer-close {
-  position: absolute;
-  top: 7px;
-  right: var(--body-pad);
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-.drawer-close:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* What the cell accepts, at reading size rather than as a footnote. */
-.qualify {
-  font-family: var(--mono);
-  font-size: 10px;
-  line-height: 1.45;
-  letter-spacing: 0.02em;
-  color: var(--ink-soft);
-  margin: 0 0 9px;
-  padding-right: 40px;
-  min-height: 30px;
-}
-.qualify b {
-  color: var(--sport-ink, var(--ink));
-  font-weight: 700;
-}
-.drawer[data-sport='football'] { --sport: var(--football); --sport-ink: var(--football-ink); }
-.drawer[data-sport='nba'] { --sport: var(--nba); --sport-ink: var(--nba-ink); }
-
-#search {
-  width: 100%;
-  padding: 11px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--card);
-  box-shadow: 0 2px 0 var(--card-edge);
-  font-family: var(--body);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--ink);
-}
-#search:focus {
-  outline: 3px solid var(--sport, var(--hit));
-  outline-offset: 1px;
-}
-
-#sugg {
-  list-style: none;
-  margin: 8px 0 0;
   padding: 0;
-}
-#sugg li button {
-  width: 100%;
-  text-align: left;
-  background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--rule);
   border-radius: 0;
-  padding: 10px 8px 10px 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  font-family: var(--body);
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-/* Each result carries its sport's colour, the same edge its card would have. */
-#sugg li button::before {
-  content: '';
-  width: 4px;
-  align-self: stretch;
-  border-radius: 2px;
-  background: var(--sport-edge, var(--ink));
-  flex: none;
-}
-#sugg li button[data-sport='football'] { --sport-edge: var(--football); --result-ink: var(--football-ink); }
-#sugg li button[data-sport='nba'] { --sport-edge: var(--nba); --result-ink: var(--nba-ink); }
-#sugg li button .nm {
-  flex: 1;
-  min-width: 0;
-}
-#sugg li button mark {
+  outline: 0;
   background: none;
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-}
-#sugg li button .tag {
-  font-family: var(--mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--result-ink, var(--ink-soft));
-  flex: none;
-}
-/* The other sport's names stay pickable but step back: a footballer offered
-   for an NBA cell is a misclick waiting to cost a guess. */
-#sugg li button.off {
-  opacity: 0.45;
-}
-#sugg li button .enter {
-  display: none;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  background: var(--ink);
   color: var(--paper);
-  padding: 2px 5px;
-  border-radius: 3px;
-  flex: none;
-}
-/* Which name Enter will place, marked plainly. */
-#sugg li button[aria-selected='true'] {
-  background: var(--card);
-  border-radius: 6px;
-  box-shadow: 0 0 0 1.5px var(--card-edge);
-  border-bottom-color: transparent;
-  outline: none;
-}
-@media (hover: hover) and (pointer: fine) {
-  #sugg li button[aria-selected='true'] .enter {
-    display: inline;
-  }
-}
-#sugg li button:focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: -1px;
-}
-
-.hint {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--ink-soft);
-  padding: 10px 0 0;
-  letter-spacing: 0.04em;
-  margin: 0;
-}
-.hint[hidden] {
-  display: none;
-}
-
-.drawer-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 10px;
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  caret-color: var(--colour);
+  font: 400 44px var(--poster);
+  letter-spacing: .01em;
   text-transform: uppercase;
-  color: var(--ink-soft);
 }
-.drawer-foot b {
-  color: var(--ink);
-  font-size: 11px;
-}
-.pips {
-  display: flex;
-  gap: 3px;
-  flex: none;
-}
-.pips i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.pips i.gone {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--perforation);
-}
+#name::placeholder { color: var(--paper); opacity: .42; }
+#underline { height: 20px; margin: -6px -10px 4px; background: center / 100% 34px no-repeat; }
+#tip { margin-top: 8px; color: #efe6cfcc; }
+#tip:empty { display: none; }
+#matches button { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; font: 400 29px var(--poster); letter-spacing: .01em; text-align: left; }
+#matches img { flex: none; width: 36px; height: 36px; }
+#matches span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#matches mark { background: none; color: var(--colour); }
+#matches [aria-selected='true'] span, #matches button:hover span { box-shadow: inset 0 -3px 0 -1px var(--colour); }
 
-/* The cell being answered: outlined in its sport's colour, previewing the
-   name a pick would place. */
-.cell.aim {
-  border: 2px solid var(--sport, var(--ink));
-  background: var(--card);
-  box-shadow: 0 0 0 4px var(--aim-glow, rgba(22, 17, 15, 0.12));
-}
-[data-sport='football'] { --aim-glow: rgba(31, 138, 99, 0.22); }
-[data-sport='nba'] { --aim-glow: rgba(226, 113, 29, 0.22); }
-.cell.aim .plus {
-  display: none;
-}
-.ghost {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  max-width: 100%;
-}
-.ghost-first {
-  font-size: clamp(9.5px, 2.8vw, 12px);
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.ghost-first:empty {
-  display: none;
-}
-.ghost-last {
-  font-family: var(--display);
-  text-transform: uppercase;
-  font-size: clamp(11px, 3.4vw, 14px);
-  line-height: 1.02;
-  color: var(--ink-soft);
-  opacity: 0.75;
-  overflow-wrap: anywhere;
-}
-.ghost.has .ghost-last {
-  color: var(--ink);
-  opacity: 0.6;
-}
-.ghost-hint {
-  font-family: var(--mono);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--sport-ink, var(--ink-soft));
-  margin-top: 2px;
-}
-.cell.aim.miss {
-  border-color: var(--miss);
-}
-.cell.aim.miss .ghost-hint {
-  color: var(--miss);
-}
-
-.info .info-title {
-  font-family: var(--display);
-  text-transform: uppercase;
-  font-size: 26px;
-  letter-spacing: -0.02em;
-  margin: 0 52px 0 0;
-  line-height: 1;
-}
-.info .info-kind {
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  margin: 8px 0 0;
-}
-.info .info-body {
-  font-size: 14.5px;
-  line-height: 1.5;
-  margin: 10px 0 0;
-  border-top: 1px solid var(--rule);
-  padding-top: 10px;
-}
-.info-ask {
-  display: block;
-}
-.info-ask + .info-ask {
-  margin-top: 10px;
-}
-.info-ask b {
-  display: block;
-  font-size: 12px;
-  color: var(--sport-ink);
-}
-
-/* ---- result ---- */
-@keyframes verdict-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-
-.result {
-  display: none;
-  margin-top: 18px;
-  border-top: 3px solid var(--ink);
-  padding-top: 12px;
-}
-.result.on {
-  display: block;
-  animation: verdict-in 420ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
-}
-/* The verdict, then the share block, then the record: the end of a board is
-   the one moment worth letting land in sequence. */
-.result.on h2 { animation: verdict-in 380ms ease-out 80ms both; }
-.result.on .share { animation: verdict-in 380ms ease-out 180ms both; }
-.result.on .record { animation: verdict-in 380ms ease-out 280ms both; }
-.result h2 {
-  font-family: var(--display);
-  text-transform: uppercase;
-  font-size: 24px;
-  margin: 0 0 2px;
-  letter-spacing: -0.02em;
-}
-.result p {
-  font-size: 13.5px;
-  line-height: 1.5;
-  margin: 6px 0 0;
-}
-
-.share {
-  font-family: var(--mono);
-  font-size: 13px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  background: var(--paper-lite);
-  border: 1px solid var(--rule);
-  padding: 11px;
-  margin: 11px 0 0;
-  border-radius: 2px;
-  overflow-x: auto;
-}
-
-.reveal {
-  margin-top: 14px;
-  border-top: 1px solid var(--rule);
-  padding-top: 10px;
-}
-.reveal h3 {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  margin: 0 0 8px;
-  font-weight: 400;
-}
-.reveal div {
-  font-size: 12.5px;
-  line-height: 1.45;
-  padding: 5px 0;
-  border-bottom: 1px solid var(--rule);
-}
-.reveal em {
-  font-family: var(--mono);
-  font-style: normal;
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  display: block;
-}
-
-/* How hard the cell really was, in the only unit that means anything here. */
-.reveal .count {
-  display: block;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  color: var(--ink-soft);
-  opacity: 0.8;
-  margin-bottom: 2px;
-}
-
-/* ---- streak and history ---- */
-.record {
-  margin-top: 14px;
-  border-top: 1px solid var(--rule);
-  padding-top: 10px;
-}
-.record .tally {
-  display: flex;
-  gap: 18px;
-  font-family: var(--mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-.record .tally span {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.record .tally b {
-  font-size: 19px;
-  letter-spacing: 0;
-  color: var(--ink);
-}
-
-/* One column per recent board, as tall as it got. Reading your own trend is
-   the whole point of keeping a history, and a bar chart says it without a
-   second screen. */
-.past {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  margin-top: 12px;
-  height: 42px;
-}
-.past .day {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 3px;
-  height: 100%;
-}
-.past .day u {
-  display: block;
-  width: 100%;
-  background: var(--ink);
-  opacity: 0.24;
-  border-radius: 1px;
-  text-decoration: none;
-}
-.past .day.today u {
-  opacity: 0.85;
-}
-.past .day i {
-  font-family: var(--mono);
-  font-style: normal;
-  font-size: 8px;
-  letter-spacing: 0.04em;
-  color: var(--ink-soft);
-}
-
-/* ---- toast ---- */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 78px;
-  transform: translate(-50%, 8px);
-  background: var(--bar-bg);
-  color: var(--bar-fg);
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 9px 14px;
-  border: 1px solid var(--act-edge);
-  border-radius: 2px;
-  opacity: 0;
+/* ---- every answer ---- */
+#answers { position: absolute; inset: 0; background: #0b0c0df5; animation: arrive .18s; }
+#answers-page { position: absolute; inset: 0 0 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 24px 18px 140px; }
+#answers h2 { font-size: 44px; line-height: 1; }
+#answers-page > p { margin: 4px 0 16px; font-size: 16px; color: #efe6cfcc; }
+#lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+#lists h3 { min-height: 49px; margin-bottom: 6px; color: var(--colour); font-size: 25px; line-height: .98; }
+#lists li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 16px; break-inside: avoid; }
+#lists b { font-weight: 500; opacity: .7; }
+#lists .mine, #lists .mine b { color: var(--colour); font-weight: 700; opacity: 1; }
+#answers-foot {
+  position: absolute;
+  inset: auto 0 -8px;
+  display: grid;
+  place-items: center;
+  padding: 34px 0 24px;
+  background: linear-gradient(#0b0c0d00, var(--night) 45%);
   pointer-events: none;
-  transition: opacity 0.18s, transform 0.18s;
-  z-index: 30;
-  max-width: 90vw;
-  text-align: center;
 }
-.toast.on {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
+#answers-close { pointer-events: auto; filter: saturate(.12) brightness(1.3); }
+#answers-close::before { transform: rotate(45deg); }
+#answers-close::after { transform: rotate(-45deg); }
 
-/* ---- rows open one at a time ---- */
+/* ---- a laptop: the scale full height, a sport down each side ---- */
+.wide #game { max-width: none; display: block; }
+.wide header { position: absolute; left: 56px; top: 36px; width: 330px; padding: 0; }
+.wide #brand { font-size: 17px; }
+.wide #title { margin-top: 10px; font-size: 92px; }
+.wide #line { max-width: 250px; margin-top: 14px; font-size: 20px; line-height: 1.3; }
+.wide .side, .wide .sum { position: absolute; bottom: 40px; width: 300px; }
+.wide .football { left: 56px; }
+.wide .nba { right: 56px; }
+.wide .names { font-size: 20px; line-height: 1.3; }
+.wide .question { min-height: 0; margin: 14px 0 12px; font-size: 42px; }
+.wide .add { gap: 18px; min-height: 96px; }
+.wide .plus { transform: scale(1.15); }
+.wide .side:hover .plus { transform: scale(1.24); }
+.wide .side:active .plus { transform: scale(1.05); }
+.wide .total { font-size: 72px; }
+.wide .foot { position: absolute; left: 0; right: 0; bottom: 30px; font-size: 19px; }
 
-/* The board grows downward. A new ticket fades and settles into place; nothing
-   else moves, because the rows above it are answers the player wants to keep
-   reading. */
-@keyframes open-row {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
-.board > .opening {
-  animation: open-row 380ms cubic-bezier(0.22, 0.8, 0.28, 1) both;
-}
-/* The stub's number lands a beat after the ticket, so the row states how deep
-   it is at the moment it arrives. */
-.opening .stub b {
-  animation: open-row 300ms ease-out 200ms both;
-}
+.wide .sum strong { margin-top: 12px; font-size: 92px; line-height: .9; }
+.wide .sum > span:last-child, .wide .score span { font-size: 20px; }
+.wide .score { position: absolute; right: 56px; top: 40px; text-align: right; }
+.wide .score strong { font-size: 190px; line-height: .84; }
+.wide .advice { position: absolute; right: 56px; top: 246px; width: 250px; margin: 0; font-size: 19px; line-height: 1.3; text-align: right; text-wrap: balance; }
+.wide .actions { position: absolute; left: 50%; bottom: 20px; gap: 44px; white-space: nowrap; transform: translateX(-50%); }
+.wide .actions button { font-size: 20px; }
+.wide .next { font-size: 16px; text-align: left; }
 
-/* The sealed ticket below slides with the board rather than snapping to its
-   new position under it. */
-.ticket.locked {
-  transition: opacity 200ms ease-out;
-}
+.wide #typing { padding: 120px calc(50% - 340px) 0; }
+.wide #typing-close { right: calc(50% - 352px); top: 110px; }
+.wide #ask { font-size: 46px; }
+.wide #rule { margin-top: 8px; font-size: 19px; }
+.wide #name { height: 84px; margin-top: 20px; font-size: 68px; }
+.wide #underline { height: 28px; margin: -8px -18px 6px; background-size: 100% 46px; }
+.wide #tip { font-size: 19px; }
+.wide #matches button { height: 58px; font-size: 36px; }
+.wide #matches img { width: 42px; height: 42px; }
+
+.wide #answers-page { padding: 44px max(56px, calc(50% - 500px)) 150px; }
+.wide #answers h2 { font-size: 64px; }
+.wide #answers-page > p { margin-bottom: 26px; font-size: 19px; }
+.wide #lists { gap: 72px; }
+.wide #lists h3 { min-height: 0; margin-bottom: 14px; font-size: 36px; }
+.wide #lists ul { columns: 2; column-gap: 32px; }
+
+/* A phone on its side. */
+.short header { top: 20px; }
+.short #title { margin-top: 4px; font-size: 54px; }
+.short #line { margin-top: 8px; font-size: 18px; }
+.short .side, .short .sum { bottom: 18px; }
+.short .question { margin: 8px 0 4px; font-size: 32px; }
+.short .names { font-size: 18px; line-height: 1.2; }
+.short .add { min-height: 80px; }
+.short .plus { transform: none; }
+.short .total, .short .sum strong { font-size: 56px; }
+.short .score { top: 20px; }
+.short .score strong { font-size: 110px; }
+.short .advice { top: 146px; font-size: 17px; }
+.short .foot { bottom: 14px; }
+.short .actions { bottom: 8px; }
+.short #typing { padding-top: 18px; }
+.short #typing-close { top: 8px; }
+.short #ask { font-size: 34px; }
+.short #name { height: 62px; margin-top: 6px; font-size: 48px; }
+.short #matches button { height: 46px; font-size: 28px; }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
-  }
+  * { animation: none !important; transition: none !important; }
 }

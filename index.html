@@ -2,82 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="A daily football and basketball board. Fill a row to open the next, harder one.">
-<meta name="theme-color" content="#F2CDBF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#16130F" media="(prefers-color-scheme: dark)">
-<title>Ball Knowledge — the daily board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A daily trivia game for football and NBA fans. Name five players. The rarer the name, the more it weighs. Keep the scale balanced.">
+<meta name="theme-color" content="#0b0c0d">
+<title>Ball Knowledge</title>
+<link rel="icon" type="image/webp" href="/src/paint/ball_nba0_0.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=League+Gothic&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
 
-<a class="skip" href="#board">Skip to the board</a>
+<div id="stage">
+  <canvas id="scale" role="img" aria-label="A painted balance scale. It tips toward the sport you have named rarer players for."></canvas>
 
-<div class="topbar">
-  <header class="masthead">
-    <h1><span>Ball</span><span>Knowledge</span></h1>
-    <div class="dek">
-      <span id="issue">No. 001</span>
-      <span id="streak"></span>
-      <span>Football × NBA</span>
+  <main id="game">
+    <header>
+      <p id="brand"></p>
+      <h1 id="title"></h1>
+      <p id="line"></p>
+    </header>
+    <div id="play"></div>
+  </main>
+
+  <div id="typing" role="dialog" aria-modal="true" aria-labelledby="ask" hidden>
+    <h2 id="ask"></h2>
+    <p id="rule"></p>
+    <button id="typing-close" type="button" aria-label="Close"></button>
+    <input id="name" type="text" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
+           aria-labelledby="ask" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    <div id="underline"></div>
+    <p id="tip" aria-live="polite"></p>
+    <ul id="matches" role="listbox" aria-label="Matching players"></ul>
+  </div>
+
+  <div id="answers" role="dialog" aria-modal="true" aria-labelledby="answers-title" hidden>
+    <div id="answers-page">
+      <h2 id="answers-title">All answers</h2>
+      <p>Best known first. The number is what each name weighs.</p>
+      <div id="lists"></div>
     </div>
-  </header>
-
-  <div class="strap">
-    <span id="strap-rules">Fill a row to open the next.</span>
-    <span class="strap-hint">Tap a heading for <b>what counts</b></span>
+    <div id="answers-foot">
+      <button id="answers-close" type="button" aria-label="Close and go back to your score"></button>
+    </div>
   </div>
+
+  <p id="said" role="status"></p>
 </div>
-
-<main>
-  <div class="board" id="board"></div>
-
-  <section class="result" id="result" aria-live="polite">
-    <h2 id="verdict"></h2>
-    <p id="blurb"></p>
-    <pre class="share" id="share"></pre>
-    <button class="act act-dark" id="copy" type="button">Copy result</button>
-    <div class="record" id="record"></div>
-    <div class="reveal" id="reveal"></div>
-  </section>
-</main>
-
-<div class="bar">
-  <span class="pill">Guesses left<b id="left">15</b></span>
-  <span class="pill">Rarity score<b id="score">0</b></span>
-  <button class="act" id="next" type="button">New board</button>
-</div>
-
-<div class="scrim" id="scrim" hidden></div>
-
-<!-- The guess drawer. It lives here only while closed: opening a cell moves it
-     into that cell's ticket, under the cells. -->
-<div class="drawer" id="sheet" role="group" aria-labelledby="prompt" hidden>
-  <button class="drawer-close" id="sheet-close" type="button" aria-label="Close">✕</button>
-  <p class="sr-only" id="prompt"></p>
-  <p class="qualify" id="qualify"></p>
-  <label class="sr-only" for="search">Athlete name</label>
-  <input id="search" type="text" role="combobox" aria-expanded="false" aria-controls="sugg"
-         aria-autocomplete="list" autocomplete="off" autocapitalize="off" autocorrect="off"
-         spellcheck="false" placeholder="Type a name…">
-  <ul id="sugg" role="listbox" aria-label="Matching athletes"></ul>
-  <p class="hint" id="hint" hidden></p>
-  <div class="drawer-foot">
-    <span id="guess-count"></span>
-    <span class="pips" id="pips" aria-hidden="true"></span>
-  </div>
-</div>
-
-<div class="sheet info" id="info" role="dialog" aria-modal="true" aria-labelledby="info-title" hidden>
-  <h2 class="info-title" id="info-title"></h2>
-  <p class="info-kind" id="info-kind"></p>
-  <p class="info-body" id="info-body"></p>
-  <button class="sheet-close" id="info-close" type="button" aria-label="Close">Esc</button>
-</div>
-
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<p id="wait">Setting up the scale…</p>
 
 <script type="module" src="/src/main.ts"></script>
 </body>

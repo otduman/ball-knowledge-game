@@ -133,15 +133,35 @@ export function scoreOf(run: Run): Score {
   return { football, nba, bonus, total, rating: Math.round((total / PERFECT) * 100) };
 }
 
-/** What kind of fan the run says you are. Total points decide it, not picks spent. */
-export function fanType(score: Score): string {
-  const { football, nba } = score;
-  if (football + nba === 0) return 'Off day';
-  if (nba === 0) return 'Football only';
-  if (football === 0) return 'NBA only';
-  const weaker = Math.min(football, nba) / Math.max(football, nba);
-  if (weaker >= 0.6) return 'All-rounder';
-  return football > nba ? 'Football first' : 'NBA first';
+export interface Verdict {
+  title: string;
+  /** What the scale says about you. */
+  line: string;
+  /** What to do better next time: rarer names first, then balance. */
+  advice: string;
+}
+
+/** Below this a level scale only means that both sides are light. */
+const LIGHT = 30;
+const HEAVY = 50;
+
+export function verdictOf({ football, nba, rating }: Score): Verdict {
+  if (football + nba === 0) {
+    return { title: 'Off day', line: 'None of your five names were on the lists.', advice: 'Look at the answers and come back tomorrow.' };
+  }
+  const level = Math.min(football, nba) >= 0.6 * Math.max(football, nba);
+  if (level) {
+    const advice = rating < HEAVY ? 'Dig deeper: rarer names weigh more.' : 'Rare names on both sides. That’s how it’s done.';
+    if (rating < LIGHT) return { title: 'Played it safe', line: 'Balanced, but light on both sides.', advice };
+    const line = rating < HEAVY ? 'You know both sports about equally well.' : 'You dug deep in both sports.';
+    return { title: 'All-rounder', line, advice };
+  }
+  const advice = `Dig deeper on ${football < nba ? 'football' : 'the NBA'}. Your lighter side counts twice.`;
+  if (nba === 0) return { title: 'Football only', line: 'None of your NBA names counted.', advice };
+  if (football === 0) return { title: 'NBA only', line: 'None of your football names counted.', advice };
+  return football > nba
+    ? { title: 'Football brain', line: 'You know football better than the NBA.', advice }
+    : { title: 'NBA brain', line: 'You know the NBA better than football.', advice };
 }
 
 const ICON: Record<SportId, string> = { football: '⚽', nba: '🏀' };
@@ -155,7 +175,7 @@ export function shareText(run: Run): string {
         .map((p) => (!p.answer ? '⬜' : p.answer.points >= 70 ? '🟪' : p.answer.points >= 40 ? '🟦' : '🟩'))
         .join('')}`,
   );
-  return [`Ball Knowledge No. ${run.day}: ${score.rating}/100`, ...marks, fanType(score)].join('\n');
+  return [`Ball Knowledge No. ${run.day}: ${score.rating}/100`, ...marks, verdictOf(score).title].join('\n');
 }
 
 /* ---- kept in the browser ---- */
@@ -194,25 +214,7 @@ export function loadRun(day: number): Run {
   return run;
 }
 
-export interface TrackRecord {
-  played: number;
-  best: number;
-  /** Average points per pick in each sport, or null before the first one. */
-  average: Record<SportId, number | null>;
-  days: Array<{ day: number }>;
-}
-
-/** Everything finished so far. */
-export function recordSoFar(): TrackRecord {
-  const runs = Object.keys(readAll()).map(Number).filter((d) => d > 0).map(loadRun).filter(isOver);
-  const average = (sport: SportId) => {
-    const all = runs.flatMap((r) => picksIn(r, sport));
-    return all.length === 0 ? null : Math.round(all.reduce((n, p) => n + (p.answer?.points ?? 0), 0) / all.length);
-  };
-  return {
-    played: runs.length,
-    best: Math.max(0, ...runs.map((r) => scoreOf(r).rating)),
-    average: { football: average('football'), nba: average('nba') },
-    days: runs.map((r) => ({ day: r.day })),
-  };
+/** The days finished so far. */
+export function daysPlayed(): number[] {
+  return Object.keys(readAll()).map(Number).filter((day) => day > 0 && isOver(loadRun(day)));
 }

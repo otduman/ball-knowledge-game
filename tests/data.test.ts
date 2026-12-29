@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { COUNTRY_REGION, REGIONS } from '../src/data/regions';
 import { ATHLETES } from '../src/data/rosters';
 import { SPORTS } from '../src/data/sports';
-import { REGION_CATEGORIES, SPORT_CATEGORIES } from '../src/engine/categories';
-import { poolFor } from '../src/engine/pools';
 
 describe('roster integrity', () => {
   it('loads a substantial database', () => {
@@ -58,18 +56,5 @@ describe('coverage', () => {
   it('has at least one athlete in every sport', () => {
     const empty = SPORTS.filter((s) => !ATHLETES.some((a) => a.sport === s.id));
     expect(empty.map((s) => s.label)).toEqual([]);
-  });
-
-  it('reports the pool size of every region x sport cell', () => {
-    // Not an assertion so much as a guard: printing the matrix makes it obvious
-    // in CI which cells are close to falling below the generator's minimum.
-    const thin: string[] = [];
-    for (const row of REGION_CATEGORIES) {
-      for (const col of SPORT_CATEGORIES) {
-        const size = poolFor(row, col).length;
-        if (size > 0 && size < 4) thin.push(`${row.label} x ${col.label} = ${size}`);
-      }
-    }
-    expect(Array.isArray(thin)).toBe(true);
   });
 });

@@ -7,8 +7,6 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: true,
-    // The board and the daily run, side by side.
-    rollupOptions: { input: ['index.html', 'daily.html'] },
   },
   test: {
     environment: 'node',

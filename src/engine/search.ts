@@ -20,16 +20,15 @@ const INDEX: readonly IndexEntry[] = ATHLETES.map((athlete) => {
 }).sort((a, b) => a.athlete.name.localeCompare(b.athlete.name));
 
 /**
- * Four rather than two. At two characters the picker was answering the board
- * for you: "ha" listed Haaland, Halland and Harden, so a cell you could not
- * name was solvable by typing the first two letters of a guess and reading the
- * options. Four means you have to arrive with a name in mind, and the list
+ * Four rather than two. At two characters the list was answering the question
+ * for you: "ha" listed Haaland, Halland and Harden, so anyone stuck could type
+ * two letters of a guess and read the options. Four means you have to arrive with a name in mind, and the list
  * confirms the spelling rather than supplying the answer.
  */
 export const MIN_QUERY_LENGTH = 4;
 
 export interface SearchOptions {
-  /** Athlete ids already placed on the board; they never appear again. */
+  /** Athlete ids already named; they never appear again. */
   exclude?: ReadonlySet<string>;
   limit?: number;
   /** Only this sport's athletes. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Question } from '../src/data/daily';
 import { statFor, THEMES } from '../src/data/daily';
 import type { Athlete, SportId } from '../src/data/types';
-import { answersTo, canPick, fanType, isOver, pick, picksLeft, readsOf, scoreOf, shareText, startRun, themeFor } from '../src/engine/daily';
+import { answersTo, canPick, isOver, pick, picksLeft, readsOf, scoreOf, shareText, startRun, themeFor, verdictOf } from '../src/engine/daily';
 import type { Run } from '../src/engine/daily';
 import { isFamous } from '../src/engine/fame';
 import { searchAthletes } from '../src/engine/search';
@@ -106,9 +106,22 @@ describe('a run', () => {
     expect(score.rating).toBeLessThanOrEqual(100);
   });
 
-  it('says what kind of fan you are and never names an answer when shared', () => {
-    expect(fanType({ football: 150, nba: 120, bonus: 120, total: 390, rating: 56 })).toBe('All-rounder');
-    expect(fanType({ football: 150, nba: 0, bonus: 0, total: 150, rating: 21 })).toBe('Football only');
+  it('says what the scale means, and does not praise a level scale with nothing on it', () => {
+    const verdict = (football: number, nba: number) => {
+      const bonus = Math.min(football, nba);
+      const total = football + nba + bonus;
+      return verdictOf({ football, nba, bonus, total, rating: Math.round(total / 7) });
+    };
+    expect(verdict(0, 0).title).toBe('Off day');
+    expect(verdict(30, 25)).toMatchObject({ title: 'Played it safe', advice: expect.stringContaining('Dig deeper') });
+    expect(verdict(110, 100).title).toBe('All-rounder');
+    expect(verdict(190, 170).line).toContain('dug deep');
+    expect(verdict(150, 40)).toMatchObject({ title: 'Football brain', advice: expect.stringContaining('the NBA') });
+    expect(verdict(40, 150)).toMatchObject({ title: 'NBA brain', advice: expect.stringContaining('football') });
+    expect(verdict(150, 0).title).toBe('Football only');
+  });
+
+  it('never names an answer when shared', () => {
     const run = play(['football', right('football', 3)], ['nba', right('nba', 3)]);
     const text = shareText(run);
     for (const p of run.picks) expect(text).not.toContain(p.athlete.name);

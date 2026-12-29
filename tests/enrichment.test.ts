@@ -2,17 +2,6 @@ import { describe, expect, it } from 'vitest';
 import raw from '../src/data/enrichment.json';
 import { ENRICHMENT_STATS } from '../src/data/enrichment';
 import { ATHLETES } from '../src/data/rosters';
-import type { Category } from '../src/engine/categories';
-import {
-  COL_CATEGORIES,
-  COUNTRY_CATEGORIES,
-  ERA_CATEGORIES,
-  LETTER_CATEGORIES,
-  REACH_CATEGORIES,
-  ROW_CATEGORIES,
-} from '../src/engine/categories';
-import { MIN_ROW_POOL, categoryById } from '../src/engine/categories';
-import { poolFor } from '../src/engine/pools';
 
 const entries = raw.entries as unknown as Record<string, unknown>;
 
@@ -94,26 +83,16 @@ describe('enrichment data', () => {
     expect(strays).toEqual([]);
   });
 
-  it('sorts the obvious players into the right role', () => {
-    // The roles are what the board asks, so they are what gets asserted --
-    // Wikidata calls van Dijk a "defender" some days and a "centre-back"
-    // others, and the row does not care which.
-    const roleOf = (id: string) => categoryById(`role:${id}`)!;
-    const isRole = (name: string, id: string) => {
-      const athlete = ATHLETES.find((a) => a.name === name);
-      return athlete !== undefined && roleOf(id).matches(athlete);
-    };
-    expect(isRole('Gianluigi Buffon', 'back')).toBe(true);
-    expect(isRole('Virgil van Dijk', 'back')).toBe(true);
-    expect(isRole('Stephen Curry', 'playmake')).toBe(true);
-    expect(isRole('Erling Haaland', 'attack')).toBe(true);
-    // A keeper is not a forward, whatever else changes upstream.
-    expect(isRole('Gianluigi Buffon', 'attack')).toBe(false);
+  it('knows where the obvious players play', () => {
+    // Wikidata calls van Dijk a "defender" some days and a "centre-back" others.
+    const plays = (name: string) => ATHLETES.find((a) => a.name === name)?.positions ?? [];
+    expect(plays('Gianluigi Buffon')).toEqual(['goalkeeper']);
+    expect(plays('Virgil van Dijk').some((p) => p === 'defender' || p === 'centre-back')).toBe(true);
+    expect(plays('Stephen Curry')).toContain('point guard');
+    expect(plays('Erling Haaland').some((p) => p === 'forward' || p === 'striker')).toBe(true);
   });
 
-  it('covers enough of both columns for the role rows to hold up', () => {
-    // Roles are the first row family built on a fetched field that is not
-    // near-universal, so the floor is asserted rather than assumed.
+  it('knows the position of most players in both sports', () => {
     for (const sport of ['football', 'nba'] as const) {
       const pool = ATHLETES.filter((a) => a.sport === sport);
       const placed = pool.filter((a) => a.positions !== undefined).length;
@@ -132,7 +111,7 @@ describe('enrichment data', () => {
     expect(badYear.map((a) => `${a.name}=${a.birthYear}`)).toEqual([]);
   });
 
-  it('holds coverage high enough for attribute rows to work', () => {
+  it('is filled in for nearly everyone', () => {
     const withHeight = ATHLETES.filter((a) => a.heightCm !== undefined).length;
     const withYear = ATHLETES.filter((a) => a.birthYear !== undefined).length;
     const withGender = ATHLETES.filter((a) => a.gender !== undefined).length;
@@ -158,55 +137,6 @@ describe('enrichment data', () => {
   });
 });
 
-describe('attribute categories', () => {
-  it('places each athlete in at most one era band', () => {
-    const multi = ATHLETES.filter(
-      (a) => ERA_CATEGORIES.filter((c: Category) => c.matches(a)).length > 1,
-    );
-    expect(multi.map((a) => a.name)).toEqual([]);
-  });
-
-  it('puts every athlete with a known birth year into exactly one era band', () => {
-    for (const athlete of ATHLETES) {
-      const bands = ERA_CATEGORIES.filter((c: Category) => c.matches(athlete)).length;
-      expect(bands).toBe(athlete.birthYear === undefined ? 0 : 1);
-    }
-  });
-
-  it('never puts an athlete with no birth year into an era band', () => {
-    const noData = ATHLETES.filter((a) => a.birthYear === undefined);
-    for (const athlete of noData) {
-      expect(ERA_CATEGORIES.some((c: Category) => c.matches(athlete))).toBe(false);
-    }
-  });
-
-  it('assigns each athlete to at most one surname-letter row', () => {
-    const multi = ATHLETES.filter(
-      (a) => LETTER_CATEGORIES.filter((c: Category) => c.matches(a)).length > 1,
-    );
-    expect(multi.map((a) => a.name)).toEqual([]);
-  });
-
-  it('assigns each athlete to at most one country row', () => {
-    const multi = ATHLETES.filter(
-      (a) => COUNTRY_CATEGORIES.filter((c: Category) => c.matches(a)).length > 1,
-    );
-    expect(multi.map((a) => a.name)).toEqual([]);
-  });
-
-  it('leaves no dead row category that cannot fill both columns', () => {
-    // Two columns now, not five: the board is Football x NBA and the other
-    // three rosters are gone, so "viable" means viable in both.
-    const dead = ROW_CATEGORIES.filter((row) => {
-      const usable = COL_CATEGORIES.filter(
-        (col) => poolFor(row, col).length >= MIN_ROW_POOL,
-      ).length;
-      return usable < 2;
-    });
-    expect(dead.map((c) => c.label)).toEqual([]);
-  });
-});
-
 describe('Wikipedia reach', () => {
   it('covers nearly the whole roster', () => {
     const withReach = ATHLETES.filter((a) => a.wikipediaLanguages !== undefined).length;
@@ -224,57 +154,4 @@ describe('Wikipedia reach', () => {
     expect(top.some((n) => ['LeBron James', 'Michael Jordan', 'Kobe Bryant', 'Pele',
       'Diego Maradona', 'Zinedine Zidane'].includes(n))).toBe(true);
   });
-
-  it('keeps the two bands disjoint and never matches an athlete with no data', () => {
-    const both = ATHLETES.filter((a) => REACH_CATEGORIES.every((c: Category) => c.matches(a)));
-    expect(both.map((a) => a.name)).toEqual([]);
-
-    const noData = ATHLETES.filter((a) => a.wikipediaLanguages === undefined);
-    for (const athlete of noData) {
-      expect(REACH_CATEGORIES.some((c: Category) => c.matches(athlete))).toBe(false);
-    }
-  });
-
-  it('puts genuinely famous athletes in Global name and obscure ones in Deep cut', () => {
-    const global = REACH_CATEGORIES.find((c) => c.label === 'Global name')!;
-    const deep = REACH_CATEGORIES.find((c) => c.label === 'Deep cut')!;
-    const byName = (n: string) => ATHLETES.find((a) => a.name === n)!;
-
-    expect(global.matches(byName('Lionel Messi'))).toBe(true);
-    expect(global.matches(byName('LeBron James'))).toBe(true);
-    expect(deep.matches(byName('Lionel Messi'))).toBe(false);
-  });
-
-  it('adds no near-free cells — both bands stay under the wide threshold', () => {
-    for (const row of REACH_CATEGORIES) {
-      for (const col of COL_CATEGORIES) {
-        expect(poolFor(row, col).length).toBeLessThan(260);
-      }
-    }
-  });
 });
-
-describe('category hints', () => {
-  it('gives every category a non-empty explanation', () => {
-    const missing = [...ROW_CATEGORIES, ...COL_CATEGORIES].filter((c) => !c.hint.trim());
-    expect(missing.map((c) => c.label)).toEqual([]);
-  });
-
-  it('names the member countries for every region, including the ambiguous ones', () => {
-    const southern = ROW_CATEGORIES.find((c) => c.label === 'Southern Europe');
-    expect(southern?.hint).toContain('Spain');
-    expect(southern?.hint).toContain('Italy');
-    expect(southern?.hint).toContain('Portugal');
-
-    // The Pedri case: Spain must not read as Western Europe.
-    const western = ROW_CATEGORIES.find((c) => c.label === 'Western Europe');
-    expect(western?.hint).not.toContain('Spain');
-    expect(western?.hint).toContain('France');
-  });
-
-  it('only lists countries that actually have athletes', () => {
-    const southern = ROW_CATEGORIES.find((c) => c.label === 'Southern Europe');
-    expect(southern?.hint).not.toContain('San Marino');
-  });
-});
-

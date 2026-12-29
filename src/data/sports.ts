@@ -1,8 +1,8 @@
 import type { Sport, SportId } from './types';
 
 export const SPORTS: readonly Sport[] = [
-  { id: 'football', label: 'Football', longLabel: 'Football (soccer)' },
-  { id: 'nba', label: 'NBA', longLabel: 'NBA basketball' },
+  { id: 'football', label: 'Football' },
+  { id: 'nba', label: 'NBA' },
 ] as const;
 
 const BY_ID = new Map<SportId, Sport>(SPORTS.map((s) => [s.id, s]));

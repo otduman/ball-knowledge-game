@@ -1,4 +1,34 @@
-import './styles.css';
-import { start } from './ui/app';
+import { start } from './ui/game';
+import { layoutFor } from './ui/layout';
+import { byId } from './ui/dom';
+import { Scale } from './ui/scale';
 
-start();
+const stage = byId('stage');
+const scale = new Scale(byId<HTMLCanvasElement>('scale'));
+
+let width = 0;
+/** Fits the page to the window. */
+async function fit(): Promise<void> {
+  // A phone's keyboard can shrink the window. That is not a reason to redraw everything.
+  if (!byId('typing').hidden && window.innerWidth === width) return;
+  width = window.innerWidth;
+  const page = layoutFor(window.innerWidth, window.innerHeight);
+  stage.classList.toggle('wide', page.wide);
+  stage.classList.toggle('short', page.short);
+  stage.style.width = `${page.width}px`;
+  stage.style.height = `${page.height}px`;
+  stage.style.transform = `scale(${page.zoom})`;
+  await scale.show(page);
+}
+
+async function open(): Promise<void> {
+  await Promise.all([fit(), document.fonts.load("40px 'League Gothic'").catch(() => {})]);
+  start(scale, { onTyped: () => void fit() });
+  window.addEventListener('resize', () => void fit());
+  byId('wait').remove();
+}
+
+open().catch((error: unknown) => {
+  byId('wait').textContent = 'The scale did not load. Check your connection and reload the page.';
+  throw error;
+});

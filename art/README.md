@@ -1,0 +1,21 @@
+# The painted scale
+
+Two steps. Blender lights and renders each piece of a 3D scale; then a Python script
+repaints every render as oil paint, bristle by bristle, and paints the grounds and buttons.
+
+```bash
+blender -b --factory-startup -P pieces.py     # renders to ref/ (not in git)
+python paint.py                               # everything -> ../src/paint
+python paint.py bg                            # or only: pieces, bg, buttons
+```
+
+Made with Blender 5.2 and Python 3.12 (numpy, opencv-python, Pillow).
+
+- `scale.py` is the 3D model and its lights; `pieces.py` loads it and renders the pieces.
+- Each moving piece is painted three times. The page swaps between them so the picture
+  is never quite still.
+- Everything is painted for the left side. The page mirrors it for the right.
+- The grounds come in two shapes, `tall` and `wide`, with the dark parts where the words go.
+
+A new sport needs a ball and colours in `pieces.py`, and colours in `paint.py`
+(`GROUND`, `COL`, `SPORTS`). Tennis is ready but not in the game.

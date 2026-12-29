@@ -12,6 +12,8 @@ const STATS = raw as Record<string, Stat>;
 export interface Question {
   id: string;
   sport: SportId;
+  /** The question at a glance, for the page. */
+  short: string;
   /** The question in a line, finishing "Name a player who…". */
   ask: string;
   /** The small print: what exactly counts. */
@@ -37,38 +39,38 @@ const same = (note: string) => note;
 export const THEMES: readonly Theme[] = [
   {
     title: 'Goal machines',
-    football: { id: 'pl100', sport: 'football', ranked: true, ask: 'Scored 100+ Premier League goals', rule: 'League goals only, since 1992.', tell: (n) => `${n} goals` },
-    nba: { id: 'pts50', sport: 'nba', ask: 'Top 50 scorers in NBA history', rule: 'Career points, regular season only.', tell: (n) => `${n} pts` },
+    football: { id: 'pl100', sport: 'football', ranked: true, short: '100+ Premier League goals', ask: 'Scored 100+ Premier League goals', rule: 'League goals only, since 1992.', tell: (n) => `${n} goals` },
+    nba: { id: 'pts50', sport: 'nba', short: 'Top 50 NBA scorers', ask: 'Top 50 scorers in NBA history', rule: 'Career points, regular season only.', tell: (n) => `${n} pts` },
   },
   {
     title: 'One crazy night',
-    football: { id: 'wchat', sport: 'football', ask: 'Scored a World Cup hat-trick', rule: 'Three or more goals in one men’s World Cup match.', tell: same },
-    nba: { id: 'pts60', sport: 'nba', ask: 'Scored 60+ points in a game', rule: 'Regular season games only.', tell: (n) => `${n} pts` },
+    football: { id: 'wchat', sport: 'football', short: 'World Cup hat-trick', ask: 'Scored a World Cup hat-trick', rule: 'Three or more goals in one men’s World Cup match.', tell: same },
+    nba: { id: 'pts60', sport: 'nba', short: '60 points in one game', ask: 'Scored 60+ points in a game', rule: 'Regular season games only.', tell: (n) => `${n} pts` },
   },
   {
     title: 'Best in the world',
-    football: { id: 'bdo', sport: 'football', ask: 'Won the Ballon d’Or', rule: 'The men’s award, any year since 1956.', tell: same },
-    nba: { id: 'mvp', sport: 'nba', ask: 'Won NBA MVP', rule: 'Regular season MVP, not Finals MVP.', tell: same },
+    football: { id: 'bdo', sport: 'football', short: 'Won the Ballon d’Or', ask: 'Won the Ballon d’Or', rule: 'The men’s award, any year since 1956.', tell: same },
+    nba: { id: 'mvp', sport: 'nba', short: 'Won NBA MVP', ask: 'Won NBA MVP', rule: 'Regular season MVP, not Finals MVP.', tell: same },
   },
   {
     title: 'The next big thing',
-    football: { id: 'golden', sport: 'football', ask: 'Won the Golden Boy award', rule: 'Best under-21 player in Europe, since 2003.', tell: same },
-    nba: { id: 'roy', sport: 'nba', ask: 'Won Rookie of the Year', rule: 'Any NBA season. Shared awards count.', tell: same },
+    football: { id: 'golden', sport: 'football', short: 'Won the Golden Boy', ask: 'Won the Golden Boy award', rule: 'Best under-21 player in Europe, since 2003.', tell: same },
+    nba: { id: 'roy', sport: 'nba', short: 'Rookie of the Year', ask: 'Won Rookie of the Year', rule: 'Any NBA season. Shared awards count.', tell: same },
   },
   {
     title: 'Top of the charts',
-    football: { id: 'wctop', sport: 'football', ask: 'Top scorer at a World Cup', rule: 'Most goals at one men’s World Cup. Ties count.', tell: same },
-    nba: { id: 'scoring', sport: 'nba', ask: 'Led the NBA in scoring', rule: 'Finished a regular season as the scoring leader.', tell: same },
+    football: { id: 'wctop', sport: 'football', short: 'World Cup top scorer', ask: 'Top scorer at a World Cup', rule: 'Most goals at one men’s World Cup. Ties count.', tell: same },
+    nba: { id: 'scoring', sport: 'nba', short: 'Led the NBA in scoring', ask: 'Led the NBA in scoring', rule: 'Finished a regular season as the scoring leader.', tell: same },
   },
   {
     title: 'Serial winners',
-    football: { id: 'cl2', sport: 'football', ask: 'Won the Champions League with 2+ clubs', rule: 'Since it became the Champions League in 1992.', tell: same },
-    nba: { id: 'rings3', sport: 'nba', ask: 'Won 3 or more NBA titles', rule: 'As a player, with any team.', tell: (n) => `${n} rings` },
+    football: { id: 'cl2', sport: 'football', short: 'Champions League with 2+ clubs', ask: 'Won the Champions League with 2+ clubs', rule: 'Since it became the Champions League in 1992.', tell: same },
+    nba: { id: 'rings3', sport: 'nba', short: '3 or more NBA titles', ask: 'Won 3 or more NBA titles', rule: 'As a player, with any team.', tell: (n) => `${n} rings` },
   },
   {
     title: 'The price of hype',
-    football: { id: 'fee100', sport: 'football', ask: 'Cost €100 million or more', rule: 'One transfer worth €100m+ at the time.', tell: same },
-    nba: { id: 'pick1', sport: 'nba', ask: 'Was a No. 1 draft pick', rule: 'First overall in any NBA draft.', tell: same },
+    football: { id: 'fee100', sport: 'football', short: 'Cost €100 million or more', ask: 'Cost €100 million or more', rule: 'One transfer worth €100m+ at the time.', tell: same },
+    nba: { id: 'pick1', sport: 'nba', short: 'No. 1 draft pick', ask: 'Was a No. 1 draft pick', rule: 'First overall in any NBA draft.', tell: same },
   },
 ];
 

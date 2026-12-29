@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Nine cells, nine guesses. A daily region x sport sports-trivia grid.",
+  "description": "A daily sports trivia game. Five names, two sports, one scale.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

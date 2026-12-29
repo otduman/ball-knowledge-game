@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SportId } from '../src/data/types';
+import { EPOCH_UTC } from '../src/engine/calendar';
+import { answersTo, scoreOf, loadRun, themeFor } from '../src/engine/daily';
+import { start } from '../src/ui/game';
+import type { Weighing } from '../src/ui/scale';
+
+const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+const BODY = /<body[^>]*>([\s\S]*?)<\/body>/.exec(html)?.[1] ?? '';
+
+/** Balls land the moment they are dropped. */
+class InstantScale implements Weighing {
+  dropped: Array<[SportId, number]> = [];
+  filled = 0;
+  onLand: Weighing['onLand'] = () => {};
+  drop(sport: SportId, points: number): void {
+    this.dropped.push([sport, points]);
+    this.onLand(sport, points);
+  }
+  fill(balls: readonly unknown[]): void {
+    this.filled = balls.length;
+  }
+}
+
+let scale: InstantScale;
+function mount(query = ''): void {
+  document.body.innerHTML = BODY.replace(/<script[\s\S]*?<\/script>/g, '');
+  scale = new InstantScale();
+  start(scale, { now: new Date(), query });
+}
+
+const $ = <T extends HTMLElement>(css: string) => document.querySelector<T>(css);
+const text = (css: string) => $(css)?.textContent ?? '';
+const answer = (sport: SportId, at: number) => answersTo(themeFor(1)[sport])[at]?.athlete.name ?? '';
+
+function type(sport: SportId, who: string): HTMLInputElement {
+  $(`[data-sport="${sport}"]`)?.click();
+  const input = $<HTMLInputElement>('#name') as HTMLInputElement;
+  input.value = who;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return input;
+}
+function name(sport: SportId, who: string): void {
+  type(sport, who);
+  $('#matches button')?.click();
+  vi.advanceTimersByTime(1200);
+}
+function playAll(): void {
+  name('football', answer('football', 0));
+  name('nba', answer('nba', 0));
+  name('nba', answer('nba', 5));
+  name('football', answer('football', 5));
+  name('football', 'Gianluigi Buffon');
+  vi.advanceTimersByTime(4000);
+}
+
+describe('the game on the page', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: EPOCH_UTC + 12 * 3600_000 });
+    window.localStorage.clear();
+    mount();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('opens with the theme and a question for each sport', () => {
+    expect(text('#title')).toBe(themeFor(1).title);
+    expect(document.querySelectorAll('.side .question')).toHaveLength(2);
+    expect(text('.foot')).toContain('Press a plus');
+  });
+
+  it('drops a ball for a name and keeps a running total for its side', () => {
+    const [first, sixth] = [answersTo(themeFor(1).football)[0], answersTo(themeFor(1).football)[5]];
+    name('football', first?.athlete.name ?? '');
+    expect(scale.dropped).toEqual([['football', first?.points]]);
+    expect(text('.side.football .total')).toBe(String(first?.points));
+    name('football', sixth?.athlete.name ?? '');
+    expect(text('.side.football .total')).toBe(String((first?.points ?? 0) + (sixth?.points ?? 0)));
+    expect(text('.side.nba .total')).toBe('');
+    expect(document.querySelectorAll('.foot .done')).toHaveLength(2);
+    expect($('#typing')?.hidden).toBe(true);
+  });
+
+  it('strikes out a wrong name and weighs it nothing', () => {
+    name('football', 'Gianluigi Buffon');
+    expect(scale.dropped).toEqual([['football', 0]]);
+    expect(text('.side.football .wrong')).toBe('Buffon');
+    expect(text('.side.football .total')).toBe('0');
+  });
+
+  it('only offers players of the sport being answered', () => {
+    type('nba', 'Ronaldo');
+    expect(document.querySelectorAll('#matches button')).toHaveLength(0);
+    expect(text('#tip')).toContain('No player');
+  });
+
+  it('can be played from the keyboard, and closed without spending a name', () => {
+    const press = (key: string) => $('#name')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    type('football', answer('football', 0));
+    press('Escape');
+    expect($('#typing')?.hidden).toBe(true);
+    expect(loadRun(1).picks).toHaveLength(0);
+    type('football', answer('football', 0));
+    press('Enter');
+    expect(loadRun(1).picks).toHaveLength(1);
+  });
+
+  it('holds the last name for a sport that has had none', () => {
+    for (const i of [0, 1, 2, 3]) name('football', answer('football', i));
+    expect($<HTMLButtonElement>('.side.football')?.disabled).toBe(true);
+    expect(text('.foot')).toContain('an NBA player');
+  });
+
+  it('ends with a score, a verdict and the streak, and is still there on reload', () => {
+    playAll();
+    const rating = String(scoreOf(loadRun(1)).rating);
+    expect(text('.score strong')).toBe(rating);
+    expect(text('.next')).toContain('1 day streak');
+    expect(text('.next')).toContain('Next in 12h');
+    const title = text('#title');
+    mount();
+    expect(scale.filled).toBe(5);
+    expect(text('.score strong')).toBe(rating);
+    expect(text('#title')).toBe(title);
+  });
+
+  it('shows every answer with the named ones marked, and closes again', () => {
+    playAll();
+    ($('.actions button:nth-of-type(2)') as HTMLElement).click();
+    expect($('#answers')?.hidden).toBe(false);
+    expect(document.querySelectorAll('#lists li')).toHaveLength(
+      answersTo(themeFor(1).football).length + answersTo(themeFor(1).nba).length,
+    );
+    expect(document.querySelectorAll('#lists .mine')).toHaveLength(4);
+    $('#answers-close')?.click();
+    expect($('#answers')?.hidden).toBe(true);
+  });
+
+  it('offers the new theme once the day has changed', () => {
+    playAll();
+    vi.advanceTimersByTime(13 * 3600_000);
+    expect(text('.next button')).toBe('New theme');
+  });
+
+  it('does not save or count practice, and moves on to the next theme', () => {
+    mount('?try=1');
+    playAll();
+    expect(window.localStorage.length).toBe(0);
+    ($('.actions button:nth-of-type(3)') as HTMLElement).click();
+    expect(text('#title')).toBe(themeFor(2).title);
+  });
+});

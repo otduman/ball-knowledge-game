@@ -13,15 +13,13 @@ export type RegionId =
 
 export interface Sport {
   id: SportId;
-  /** Column heading on the board. */
+  /** Shown at the end of a run. */
   label: string;
-  /** Longer form used in the picker prompt and reveal list. */
-  longLabel: string;
 }
 
 export interface Region {
   id: RegionId;
-  /** Row heading on the board. */
+  /** Name of the region. */
   label: string;
 }
 
@@ -49,7 +47,7 @@ export interface Athlete {
    */
   heightCm?: number;
   birthYear?: number;
-  /** Sourced from Wikidata P21; underpins a future women's row. */
+  /** Sourced from Wikidata P21. */
   gender?: 'f' | 'm';
   /**
    * How many language Wikipedias carry an article about this athlete. A free,
@@ -57,7 +55,7 @@ export interface Athlete {
    * do they have", which Wikidata does not record and which changes daily.
    */
   wikipediaLanguages?: number;
-  /** Count of current citizenships; >1 powers the dual-nationality row. */
+  /** Count of current citizenships. */
   citizenships?: number;
   /** Birth city label, used to pair athletes born in the same place. */
   birthCity?: string;
@@ -75,8 +73,8 @@ export interface Athlete {
    */
   positions?: string[];
   /**
-   * Ids from `career.ts`. Only the clubs and honours the board asks about, so an
-   * absent field means "none of those", not "never had a club".
+   * Ids from `career.ts`. Only the clubs and honours listed there, so an absent
+   * field means "none of those", not "never had a club".
    */
   clubs?: string[];
   honours?: string[];
