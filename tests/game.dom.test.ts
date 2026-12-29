@@ -83,6 +83,16 @@ describe('the game on the page', () => {
     expect($('#typing')?.hidden).toBe(true);
   });
 
+  it('marks the lighter side, whose points count twice, and moves the mark as the scale tips', () => {
+    const marked = () => [...document.querySelectorAll<HTMLElement>('.twice')].filter((m) => !m.hidden).map((m) => m.closest('.side, .sum')?.classList[1]);
+    expect(text('#line')).toContain('×2');
+    expect(marked()).toEqual([]);
+    name('football', answer('football', 0));
+    expect(marked()).toEqual(['nba']);
+    name('nba', answer('nba', 5));
+    expect(marked()).toEqual(['football']);
+  });
+
   it('strikes out a wrong name and weighs it nothing', () => {
     name('football', 'Gianluigi Buffon');
     expect(scale.dropped).toEqual([['football', 0]]);

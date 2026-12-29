@@ -53,8 +53,9 @@ Vitest 4 become available.
 They live in [src/engine/daily.ts](src/engine/daily.ts).
 
 - Five names, at least one in each sport. A wrong name uses one up and weighs nothing.
-- A right name is worth 10 to 100, by how well known it is among the right answers
-  to the same question: the best known is 10, the least known 100.
+- A right name is worth 30 to 100, by how well known it is among the right answers
+  to the same question: the best known is 30, the least known 100. The first steps away
+  from the famous names pay the most.
 - The score is both sides added up, plus the lighter side again, out of 100.
 - A new theme starts at midnight UTC. They come round in the order they are listed in
   [src/data/daily.ts](src/data/daily.ts), 21 of them, so three weeks pass before a repeat.

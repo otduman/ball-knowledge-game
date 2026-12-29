@@ -58,7 +58,13 @@ header { padding: 14px 24px 0; }
 .question { min-height: 56px; margin: 8px 0 4px; color: var(--colour); font-size: 29px; line-height: .95; letter-spacing: .01em; }
 .add { display: flex; align-items: center; gap: 12px; min-height: 80px; }
 .nba .add { flex-direction: row-reverse; }
-.total { min-width: 58px; color: var(--colour); font: 400 50px/1 var(--poster); }
+.total { color: var(--colour); font: 400 50px/1 var(--poster); }
+
+/* The lighter side counts twice. */
+.twice { padding: 3px 7px 2px; background: var(--paper); color: #14100f; font: 400 25px/1 var(--poster); rotate: -5deg; animation: stamp .35s; }
+@keyframes stamp { from { opacity: 0; scale: 1.9; } }
+.weight { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.nba .weight { flex-direction: row-reverse; }
 
 /* A dab of paint with a plus on it, or turned to a cross to close. */
 .plus, #answers-close { position: relative; width: 80px; height: 80px; background: center / 96px no-repeat; transition: transform .15s; }
@@ -87,7 +93,7 @@ header { padding: 14px 24px 0; }
 .sums { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; align-items: end; }
 .sum { display: flex; flex-direction: column; }
 .sum.nba { text-align: right; }
-.sum strong { margin-top: 8px; color: var(--colour); font: 400 46px/1 var(--poster); }
+.sum strong { color: var(--colour); font: 400 46px/1 var(--poster); }
 .sum > span:last-child, .score span { font-weight: 700; }
 .score { text-align: center; }
 .score strong { display: block; font: 400 98px/.88 var(--poster); text-shadow: 0 3px 0 #000a; }
@@ -200,7 +206,9 @@ p.next b { display: block; color: var(--paper); }
 .wide .total { font-size: 72px; }
 .wide .foot { position: absolute; left: 0; right: 0; bottom: 30px; font-size: 19px; }
 
-.wide .sum strong { margin-top: 12px; font-size: 92px; line-height: .9; }
+.wide .weight { gap: 14px; margin-top: 12px; }
+.wide .twice { padding: 4px 10px 3px; font-size: 34px; }
+.wide .sum strong { font-size: 92px; line-height: .9; }
 .wide .sum > span:last-child, .wide .score span { font-size: 20px; }
 .wide .score { position: absolute; right: 56px; top: 40px; text-align: right; }
 .wide .score strong { font-size: 190px; line-height: .84; }

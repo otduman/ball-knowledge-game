@@ -10,6 +10,7 @@ import {
   canPick,
   daysPlayed,
   isOver,
+  lighterSide,
   loadRun,
   pick,
   PICKS,
@@ -74,7 +75,7 @@ function dab(icon: 'share' | 'list' | 'next', text: string, act: (label: HTMLEle
 }
 
 /** How the score out of 100 is made, under the score. */
-const HOW = 'Lighter side counts twice. 100 = the five rarest names.';
+const HOW = '×2 for the lighter side. 100 = the five rarest names.';
 
 /** The daily run on the page: two questions, five names, and what the scale says at the end. */
 class Game {
@@ -131,7 +132,7 @@ class Game {
     if (this.ended) return this.renderEnd();
 
     byId('title').textContent = themeFor(this.day).title;
-    byId('line').textContent = 'Dig deep for rare names. Keep it balanced.';
+    byId('line').textContent = 'Go for rare names. The lighter side scores ×2.';
     this.play.replaceChildren(el('div', { className: 'sides' }, SIDES.map((sport) => this.side(sport))), this.foot());
   }
 
@@ -150,6 +151,7 @@ class Game {
         el('span', { className: 'add' }, [
           el('span', { className: 'plus', attrs: { style: `background-image:url(${paint(`dab_${sport}`)})` } }),
           el('span', { className: 'total', text: total === undefined ? '' : String(total) }),
+          this.twice(sport, this.totals),
         ]),
       ],
     );
@@ -160,6 +162,13 @@ class Game {
       byId('game').inert = true;
     });
     return button;
+  }
+
+  /** Marks the lighter side, whose points count twice. It moves as the scale tips. */
+  private twice(sport: SportId, weight: Partial<Record<SportId, number>>): HTMLElement {
+    const mark = el('span', { className: 'twice', text: '×2' });
+    mark.hidden = lighterSide(weight) !== sport;
+    return mark;
   }
 
   /** The names so far, each with its points. */
@@ -219,6 +228,10 @@ class Game {
     this.totals[sport] = to;
     const node = this.play.querySelector<HTMLElement>(`.side.${sport} .total`);
     if (node) countUp(node, from, to, 500);
+    for (const side of SIDES) {
+      const mark = this.play.querySelector<HTMLElement>(`.side.${side} .twice`);
+      if (mark) mark.hidden = lighterSide(this.totals) !== side;
+    }
   }
 
   /* ---- the end ---- */
@@ -232,7 +245,7 @@ class Game {
     const sum = (sport: SportId) => {
       const node = el('div', { className: `sum ${sport}` }, [
         this.named(sport),
-        el('strong', { text: String(score[sport]) }),
+        el('div', { className: 'weight' }, [el('strong', { text: String(score[sport]) }), this.twice(sport, score)]),
         el('span', { text: sportById(sport).label }),
       ]);
       node.style.setProperty('--colour', COLOUR[sport]);

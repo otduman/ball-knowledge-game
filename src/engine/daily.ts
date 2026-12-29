@@ -134,6 +134,13 @@ export function scoreOf(run: Run): Score {
   return { football, nba, bonus, total, rating: Math.round((total / PERFECT) * 100) };
 }
 
+/** The side that counts twice as things stand. None while they weigh the same. */
+export function lighterSide(weight: Partial<Record<SportId, number>>): SportId | undefined {
+  const { football = 0, nba = 0 } = weight;
+  if (football === nba) return undefined;
+  return football < nba ? 'football' : 'nba';
+}
+
 export interface Verdict {
   title: string;
   /** What the scale says about you. */
@@ -141,8 +148,8 @@ export interface Verdict {
 }
 
 /** Below this a level scale only means that both sides are light. */
-const LIGHT = 30;
-const HEAVY = 50;
+const LIGHT = 40;
+const HEAVY = 65;
 
 export function verdictOf({ football, nba, rating }: Score): Verdict {
   if (football + nba === 0) {
@@ -169,7 +176,7 @@ export function shareText(run: Run, link: string): string {
   const marks = SIDES.map(
     (sport) =>
       `${ICON[sport]} ${score[sport]} ${picksIn(run, sport)
-        .map((p) => (!p.answer ? '⬜' : p.answer.points >= 70 ? '🟪' : p.answer.points >= 40 ? '🟦' : '🟩'))
+        .map((p) => (!p.answer ? '⬜' : p.answer.points >= 80 ? '🟪' : p.answer.points >= 55 ? '🟦' : '🟩'))
         .join('')}`,
   );
   return [`Ball Knowledge No. ${run.day}: ${score.rating}/100`, ...marks, verdictOf(score).title, link].join('\n').trim();

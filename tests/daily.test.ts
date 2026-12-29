@@ -47,14 +47,14 @@ describe('the questions', () => {
   it('pay 10 for the most obvious answer and 100 for the rarest', () => {
     for (const q of QUESTIONS) {
       const list = answersTo(q);
-      expect(list[0]?.points, q.id).toBe(10);
+      expect(list[0]?.points, q.id).toBe(30);
       expect(list.at(-1)?.points, q.id).toBe(100);
     }
   });
 
   it('treat the top of a famous ranking as obvious', () => {
     const goals = answersTo(THEMES[0]?.football as Question);
-    expect(goals.find((a) => a.athlete.name === 'Alan Shearer')?.points).toBe(10);
+    expect(goals.find((a) => a.athlete.name === 'Alan Shearer')?.points).toBe(30);
   });
 
   it('count who people look up now, not only lasting fame', () => {
@@ -104,6 +104,16 @@ describe('a run', () => {
     expect(score.bonus).toBe(Math.min(score.football, score.nba));
     expect(score.rating).toBeGreaterThan(90);
     expect(score.rating).toBeLessThanOrEqual(100);
+  });
+
+  it('does not punish right answers that everyone knows, but pays rare ones far more', () => {
+    const five = (at: number) => scoreOf(play(
+      ['football', right('football', at)], ['football', right('football', at + 1)], ['football', right('football', at + 2)],
+      ['nba', right('nba', at)], ['nba', right('nba', at + 1)],
+    )).rating;
+    expect(five(0)).toBeGreaterThanOrEqual(30);
+    expect(five(0)).toBeLessThan(45);
+    expect(five(-3)).toBeGreaterThan(90);
   });
 
   it('says what the scale means, and does not praise a level scale with nothing on it', () => {
