@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Question } from '../src/data/daily';
 import { statFor, THEMES } from '../src/data/daily';
 import type { Athlete, SportId } from '../src/data/types';
-import { answersTo, canPick, fanType, isOver, pick, picksLeft, scoreOf, shareText, startRun, themeFor } from '../src/engine/daily';
+import { answersTo, canPick, fanType, isOver, pick, picksLeft, readsOf, scoreOf, shareText, startRun, themeFor } from '../src/engine/daily';
 import type { Run } from '../src/engine/daily';
 import { isFamous } from '../src/engine/fame';
 import { searchAthletes } from '../src/engine/search';
@@ -55,6 +55,19 @@ describe('the questions', () => {
   it('treat the top of a famous ranking as obvious', () => {
     const goals = answersTo(THEMES[0]?.football as Question);
     expect(goals.find((a) => a.athlete.name === 'Alan Shearer')?.points).toBe(10);
+  });
+
+  it('count who people look up now, not only lasting fame', () => {
+    const points = (at: number, sport: SportId, name: string) =>
+      answersTo((THEMES[at] as (typeof THEMES)[number])[sport]).find((a) => a.athlete.name === name)?.points ?? NaN;
+    expect(points(6, 'football', 'Jude Bellingham')).toBeLessThan(points(6, 'football', 'Eden Hazard'));
+    expect(points(2, 'nba', 'Nikola Jokic')).toBeLessThan(points(2, 'nba', 'Bill Walton'));
+  });
+
+  it('know how often every answer is looked up', () => {
+    for (const q of QUESTIONS) {
+      for (const { athlete } of answersTo(q)) expect(readsOf(athlete), athlete.name).toBeGreaterThan(0);
+    }
   });
 });
 

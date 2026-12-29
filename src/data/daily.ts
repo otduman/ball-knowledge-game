@@ -67,7 +67,7 @@ export const THEMES: readonly Theme[] = [
   },
   {
     title: 'The price of hype',
-    football: { id: 'fee100', sport: 'football', ranked: true, ask: 'Cost €100 million or more', rule: 'One transfer worth €100m+ at the time.', tell: same },
+    football: { id: 'fee100', sport: 'football', ask: 'Cost €100 million or more', rule: 'One transfer worth €100m+ at the time.', tell: same },
     nba: { id: 'pick1', sport: 'nba', ask: 'Was a No. 1 draft pick', rule: 'First overall in any NBA draft.', tell: same },
   },
 ];
