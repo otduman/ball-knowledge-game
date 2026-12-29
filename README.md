@@ -21,7 +21,7 @@ score; rarity is the tiebreaker.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 129 tests
+npm test           # 144 tests
 npm run build      # typecheck, then bundle to dist/
 ```
 
@@ -41,6 +41,20 @@ Vite 6.4.3 ships the patched `esbuild ^0.25.0`, clears the advisory
 (GHSA-67mh-4wv8-2f99) and runs on Node 20.12. `npm audit` reports zero
 vulnerabilities on this pairing. Once Node is on 20.19+/22.12+, Vite 8 and
 Vitest 4 become available.
+
+## The daily run (rough version)
+
+`/daily.html`, next to the board. One theme a day asked of both sports, five
+picks shared between them, at least one in each. A pick pays 10 to 100 by how
+well known the name is among the right answers; a wrong one pays nothing. The
+weaker sport counts twice, and the total becomes a score out of 100. The rules
+are in [daily.ts](src/engine/daily.ts), the questions in
+[daily.ts](src/data/daily.ts). `/daily.html?try=1` to `?try=7` plays any theme
+without saving it.
+
+Answers are read from Wikipedia tables by
+`npx vite-node scripts/build-stats.ts`, which checks its head count where the
+article gives one and stops if an answer is missing from the roster.
 
 ## How it works
 

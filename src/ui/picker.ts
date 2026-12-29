@@ -13,6 +13,10 @@ export interface PickerRequest {
   exclude: ReadonlySet<string>;
   guessesLeft: number;
   maxGuesses: number;
+  /** What a try is called. The board spends guesses, the daily run picks. */
+  unit?: 'guess' | 'pick';
+  /** Leaves the other sport out of the list rather than fading it. */
+  onlySport?: boolean;
   onPick(athlete: Athlete): void;
   /** The result a pick would place right now, for the cell to preview. */
   onPreview(athlete: Athlete | undefined): void;
@@ -131,6 +135,7 @@ export class Picker {
     const found = searchAthletes(this.input.value, {
       exclude: this.request.exclude,
       limit: RESULT_LIMIT,
+      ...(this.request.onlySport ? { sport: this.request.sport } : {}),
     });
     // The column's own sport first. Every name stays pickable, but a footballer
     // offered first for an NBA cell is a misclick waiting to cost a guess.
@@ -147,7 +152,7 @@ export class Picker {
   private syncHint(): void {
     const typed = this.input.value.trim().length;
     let text = '';
-    if (typed === 0) text = 'Start typing a name. A wrong one costs a guess.';
+    if (typed === 0) text = `Start typing a name. A wrong one costs a ${this.request?.unit ?? 'guess'}.`;
     else if (typed < MIN_QUERY_LENGTH) text = `Keep going — ${MIN_QUERY_LENGTH} letters before the list appears`;
     else if (this.results.length === 0) text = 'No athlete by that name.';
     this.hint.textContent = text;
@@ -156,11 +161,11 @@ export class Picker {
 
   private syncGuesses(): void {
     if (!this.request) return;
-    const { guessesLeft, maxGuesses } = this.request;
+    const { guessesLeft, maxGuesses, unit = 'guess' } = this.request;
     clear(this.count);
     this.count.append(
       el('b', { text: String(guessesLeft) }),
-      ` ${guessesLeft === 1 ? 'guess' : 'guesses'} left`,
+      ` ${guessesLeft === 1 ? unit : unit === 'pick' ? 'picks' : 'guesses'} left`,
     );
     clear(this.pips);
     for (let i = 0; i < maxGuesses; i++) {

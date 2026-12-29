@@ -89,7 +89,7 @@ export function recordIfFinished(board: Board, state: DiveState): HistoryEntry[]
  * missing is what makes the number stable all morning instead of reading zero
  * until the player opens the board.
  */
-export function streaksFor(entries: readonly HistoryEntry[], today: number): Streaks {
+export function streaksFor(entries: ReadonlyArray<Pick<HistoryEntry, 'day'>>, today: number): Streaks {
   const days = new Set(entries.map((e) => e.day));
 
   let current = 0;

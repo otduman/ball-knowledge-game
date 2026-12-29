@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 let lastRequest = 0;
 
 /** Throws when every attempt fails: a silently dropped batch looks like missing data. */
-async function getJson<T>(url: string): Promise<T> {
+export async function getJson<T>(url: string): Promise<T> {
   const file = resolve(CACHE, `${createHash('sha1').update(url).digest('hex')}.json`);
   if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as T;
 

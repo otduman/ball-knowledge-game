@@ -32,6 +32,8 @@ export interface SearchOptions {
   /** Athlete ids already placed on the board; they never appear again. */
   exclude?: ReadonlySet<string>;
   limit?: number;
+  /** Only this sport's athletes. */
+  sport?: string;
 }
 
 /**
@@ -69,6 +71,7 @@ export function searchAthletes(
   const hits: Array<{ athlete: Athlete; rank: number }> = [];
   for (const entry of INDEX) {
     if (exclude.has(entry.athlete.id)) continue;
+    if (options.sport && entry.athlete.sport !== options.sport) continue;
     const rank = scoreMatch(entry, query);
     if (rank > 0) hits.push({ athlete: entry.athlete, rank });
   }
