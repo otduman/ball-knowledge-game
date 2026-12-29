@@ -141,7 +141,7 @@ describe('the game on the page', () => {
   it('offers the new theme once the day has changed', () => {
     playAll();
     vi.advanceTimersByTime(13 * 3600_000);
-    expect(text('.next button')).toBe('New theme');
+    expect(text('.actions .dab:last-child')).toBe('New theme');
   });
 
   it('does not save or count practice, and moves on to the next theme', () => {

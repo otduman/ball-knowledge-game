@@ -61,6 +61,20 @@ function countUp(node: HTMLElement, from: number, to: number, ms: number): void 
   tick();
 }
 
+/** A round dab of paint with an icon on it and a word underneath. */
+function dab(icon: 'share' | 'list' | 'next', text: string, act: (label: HTMLElement) => void): HTMLButtonElement {
+  const label = el('span', { text });
+  const node = el('button', { className: 'dab', attrs: { type: 'button' } }, [
+    el('i', { className: icon, attrs: { style: `background-image:url(${paint('dab_paper')})` } }),
+    label,
+  ]);
+  node.addEventListener('click', () => act(label));
+  return node;
+}
+
+/** How the score out of 100 is made, under the score. */
+const HOW = 'Lighter side counts twice. 100 = the five rarest names.';
+
 /** The daily run on the page: two questions, five names, and what the scale says at the end. */
 class Game {
   private readonly play = byId('play');
@@ -84,7 +98,7 @@ class Game {
       if (sport) this.play.querySelector<HTMLElement>(`[data-sport="${sport}"]`)?.focus({ preventScroll: true });
     });
     scale.onLand = (sport) => this.landed(sport);
-    byId('answers-close').style.backgroundImage = `url(${paint('dab_football')})`;
+    byId('answers-close').style.backgroundImage = `url(${paint('dab_paper')})`;
     byId('answers-close').addEventListener('click', () => this.closeAnswers());
     byId('answers').addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.closeAnswers();
@@ -222,12 +236,6 @@ class Game {
       node.style.setProperty('--colour', COLOUR[sport]);
       return node;
     };
-    const button = (text: string, act: (node: HTMLButtonElement) => void) => {
-      const node = el('button', { text, attrs: { type: 'button' } });
-      node.addEventListener('click', () => act(node));
-      return node;
-    };
-
     this.play.replaceChildren(
       el('div', { className: 'sums' }, [
         sum('football'),
@@ -237,12 +245,12 @@ class Game {
         ]),
         sum('nba'),
       ]),
-      el('p', { className: 'advice', text: verdict.advice }),
+      el('p', { className: 'advice', text: HOW }),
       el('div', { className: 'actions' }, [
-        button('Copy result', (node) => void this.copy(node)),
-        button('All answers', () => this.openAnswers()),
+        dab('share', 'Share', (label) => void this.share(label)),
+        dab('list', 'Answers', () => this.openAnswers()),
         this.practice
-          ? button('Next theme', () => this.begin(startRun((this.day % THEMES.length) + 1)))
+          ? dab('next', 'Next', () => this.begin(startRun((this.day % THEMES.length) + 1)))
           : el('p', { className: 'next' }),
       ]),
     );
@@ -251,22 +259,29 @@ class Game {
 
   /** Says when the next theme comes, and offers it once it is here. */
   private tick(): void {
-    const next = this.play.querySelector('.next');
+    const next = this.play.querySelector('p.next');
     if (!next) return;
     const now = new Date();
     if (dayNumber(now) !== this.day) {
-      const button = el('button', { text: 'New theme', attrs: { type: 'button' } });
-      button.addEventListener('click', () => window.location.reload());
-      next.replaceChildren(button);
+      next.replaceWith(dab('next', 'New theme', () => window.location.reload()));
       return;
     }
     const days = streak(daysPlayed(), this.day);
     next.replaceChildren(el('b', { text: days === 1 ? '1 day streak' : `${days} days in a row` }), `Next in ${untilNext(now)}`);
   }
 
-  private async copy(node: HTMLButtonElement): Promise<void> {
-    node.textContent = (await copyText(shareText(this.run))) ? 'Copied' : 'Could not copy';
-    window.setTimeout(() => (node.textContent = 'Copy result'), 1800);
+  /** The phone's own share sheet where there is one, or a copy to paste. */
+  private async share(label: HTMLElement): Promise<void> {
+    const text = shareText(this.run);
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      try {
+        return await navigator.share({ text });
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') return;
+      }
+    }
+    label.textContent = (await copyText(text)) ? 'Copied' : 'Could not copy';
+    window.setTimeout(() => (label.textContent = 'Share'), 1800);
   }
 
   private openAnswers(): void {

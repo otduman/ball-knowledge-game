@@ -70,10 +70,11 @@ export function answersTo(question: Question): readonly Answer[] {
   // On a ranked question the leaders are obvious anyway, less so further down.
   const amount = (a: Athlete) => Number((answers[a.id] as string).replace(/\D/g, ''));
   const place = (a: Athlete, by: (a: Athlete) => number) => pool.filter((other) => by(other) > by(a)).length;
-  const known = (a: Athlete) => {
+  const worked = new Map(pool.map((a) => {
     const popular = (place(a, fameOf) + place(a, readsOf)) / 2;
-    return -(question.ranked ? Math.min(popular, 2 * place(a, amount)) : popular);
-  };
+    return [a.id, -(question.ranked ? Math.min(popular, 2 * place(a, amount)) : popular)];
+  }));
+  const known = (a: Athlete) => worked.get(a.id) as number;
   const list = pool
     .map((athlete) => ({
       athlete,
@@ -137,8 +138,6 @@ export interface Verdict {
   title: string;
   /** What the scale says about you. */
   line: string;
-  /** What to do better next time: rarer names first, then balance. */
-  advice: string;
 }
 
 /** Below this a level scale only means that both sides are light. */
@@ -147,21 +146,19 @@ const HEAVY = 50;
 
 export function verdictOf({ football, nba, rating }: Score): Verdict {
   if (football + nba === 0) {
-    return { title: 'Off day', line: 'None of your five names were on the lists.', advice: 'Look at the answers and come back tomorrow.' };
+    return { title: 'Off day', line: 'None of your five names were on the lists.' };
   }
   const level = Math.min(football, nba) >= 0.6 * Math.max(football, nba);
   if (level) {
-    const advice = rating < HEAVY ? 'Dig deeper: rarer names weigh more.' : 'Rare names on both sides. That’s how it’s done.';
-    if (rating < LIGHT) return { title: 'Played it safe', line: 'Balanced, but light on both sides.', advice };
+    if (rating < LIGHT) return { title: 'Played it safe', line: 'Balanced, but light. Dig deeper for rarer names.' };
     const line = rating < HEAVY ? 'You know both sports about equally well.' : 'You dug deep in both sports.';
-    return { title: 'All-rounder', line, advice };
+    return { title: 'All-rounder', line };
   }
-  const advice = `Dig deeper on ${football < nba ? 'football' : 'the NBA'}. Your lighter side counts twice.`;
-  if (nba === 0) return { title: 'Football only', line: 'None of your NBA names counted.', advice };
-  if (football === 0) return { title: 'NBA only', line: 'None of your football names counted.', advice };
+  if (nba === 0) return { title: 'Football only', line: 'None of your NBA names counted.' };
+  if (football === 0) return { title: 'NBA only', line: 'None of your football names counted.' };
   return football > nba
-    ? { title: 'Football brain', line: 'You know football better than the NBA.', advice }
-    : { title: 'NBA brain', line: 'You know the NBA better than football.', advice };
+    ? { title: 'Football brain', line: 'You know football better. Dig deeper on the NBA.' }
+    : { title: 'NBA brain', line: 'You know the NBA better. Dig deeper on football.' };
 }
 
 const ICON: Record<SportId, string> = { football: '⚽', nba: '🏀' };

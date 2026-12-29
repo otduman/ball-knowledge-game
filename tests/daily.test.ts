@@ -42,7 +42,7 @@ describe('the questions', () => {
         expect(found.map((a) => a.id), athlete.name).toContain(athlete.id);
       }
     }
-  });
+  }, 30_000);
 
   it('pay 10 for the most obvious answer and 100 for the rarest', () => {
     for (const q of QUESTIONS) {
@@ -113,11 +113,11 @@ describe('a run', () => {
       return verdictOf({ football, nba, bonus, total, rating: Math.round(total / 7) });
     };
     expect(verdict(0, 0).title).toBe('Off day');
-    expect(verdict(30, 25)).toMatchObject({ title: 'Played it safe', advice: expect.stringContaining('Dig deeper') });
+    expect(verdict(30, 25)).toMatchObject({ title: 'Played it safe', line: expect.stringContaining('Dig deeper') });
     expect(verdict(110, 100).title).toBe('All-rounder');
     expect(verdict(190, 170).line).toContain('dug deep');
-    expect(verdict(150, 40)).toMatchObject({ title: 'Football brain', advice: expect.stringContaining('the NBA') });
-    expect(verdict(40, 150)).toMatchObject({ title: 'NBA brain', advice: expect.stringContaining('football') });
+    expect(verdict(150, 40)).toMatchObject({ title: 'Football brain', line: expect.stringContaining('deeper on the NBA') });
+    expect(verdict(40, 150)).toMatchObject({ title: 'NBA brain', line: expect.stringContaining('deeper on football') });
     expect(verdict(150, 0).title).toBe('Football only');
   });
 

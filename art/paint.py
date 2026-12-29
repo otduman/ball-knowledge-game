@@ -120,10 +120,10 @@ def piece(job):
     for i in R.permutation(len(xs))[:len(xs)//(16 if ball else 26)]: C.stroke(xs[i]+R.normal(0,1.5),ys[i]+R.normal(0,1.5),min(9,thin[ys[i],xs[i]]*2+5),4,8,np.clip(hexc('#14100f')*(1+R.normal(0,.2)),0,1),th,mag,0,.9,.5)
     C.layer(30,16,5,13,0,.07,.95,5,.10,.5,thin,True); C.layer(15,10,6,8,.17,.06,.95,2.4,.09,.6,thin,True); C.layer(7,5,6,5,.17,.05,.97,1.,.07,.8,thin,True); C.layer(4,4,5,4,.20,.04,1,.5,.05,.9,thin,True)
     w,h=save(f'{name}_{seed}',C.result(),np.clip(C.cov,0,1),q=82); return name,[int(x0),int(y0),int(x1-x0),int(y1-y0)]
-COL=dict(football=('#7fc9ae','#a9dcc6','#4f9c82'),nba=('#f28c2a','#ffb052','#cf5f17'),tennis=('#d6e24a','#eef08a','#a3b02a'))
+COL=dict(football=('#7fc9ae','#a9dcc6','#4f9c82'),nba=('#f28c2a','#ffb052','#cf5f17'),tennis=('#d6e24a','#eef08a','#a3b02a'),paper=('#e9dfc6','#fffaf0','#b3a788'))
 def dab(sp):
     """The round button."""
-    base,hi,lo=COL[sp]; W=H=340; C=Canvas(np.zeros((H,W,3),np.float32),np.ones((H,W),np.float32),{'football':4,'nba':11,'tennis':8}[sp]); C.cov[:]=0; r=C.rng
+    base,hi,lo=COL[sp]; W=H=340; C=Canvas(np.zeros((H,W,3),np.float32),np.ones((H,W),np.float32),{'football':4,'nba':11,'tennis':8,'paper':6}[sp]); C.cov[:]=0; r=C.rng
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); C.ang=(np.arctan2(yy-H/2,xx-W/2)+np.pi/2).astype(np.float32)
     for R,w,c in((62,70,lo),(40,80,base),(66,60,base),(20,60,base),(74,16,hi)):
         for k in range(5):
@@ -157,5 +157,6 @@ if __name__=='__main__':
             box=dict(p.map(piece,[(n,s) for n in names for s in range(3)],chunksize=1))
             g=json.load(open(os.path.join(HERE,'ref','geo.json'))); g['box']=box; json.dump(g,open(os.path.join(OUT,'geo.json'),'w'),indent=1)
     if 'buttons' in only:
+        dab('paper')
         for i,s in enumerate(COL):
             if s in SPORTS: dab(s); swipe(s,31+i*7)

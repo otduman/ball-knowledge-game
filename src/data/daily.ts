@@ -72,6 +72,76 @@ export const THEMES: readonly Theme[] = [
     football: { id: 'fee100', sport: 'football', short: 'Cost €100 million or more', ask: 'Cost €100 million or more', rule: 'One transfer worth €100m+ at the time.', tell: same },
     nba: { id: 'pick1', sport: 'nba', short: 'No. 1 draft pick', ask: 'Was a No. 1 draft pick', rule: 'First overall in any NBA draft.', tell: same },
   },
+  {
+    title: 'The biggest stage',
+    football: { id: 'wcfinal', sport: 'football', short: 'Scored in a World Cup final', ask: 'Scored in a World Cup final', rule: 'Men’s finals. The 1950 decider counts, shoot-outs do not.', tell: same },
+    nba: { id: 'fmvp', sport: 'nba', short: 'NBA Finals MVP', ask: 'Won NBA Finals MVP', rule: 'Since the award began in 1969.', tell: same },
+  },
+  {
+    title: 'Highlight reel',
+    football: { id: 'gotm', sport: 'football', short: 'Premier League Goal of the Month', ask: 'Won Premier League Goal of the Month', rule: 'The league’s own award, since 2016.', tell: same },
+    nba: { id: 'dunk', sport: 'nba', short: 'Won the Dunk Contest', ask: 'Won the Slam Dunk Contest', rule: 'At NBA All-Star Weekend, since 1977.', tell: same },
+  },
+  {
+    title: 'All-time greats',
+    football: { id: 'fifa100', sport: 'football', short: 'In Pelé’s top 100 players', ask: 'Made Pelé’s top 100 players', rule: 'The FIFA 100: his greatest living players in 2004.', tell: same },
+    nba: { id: 'nba75', sport: 'nba', short: 'NBA 75th Anniversary Team', ask: 'Made the NBA 75th Anniversary Team', rule: 'The greatest players, as picked in 2021.', tell: same },
+  },
+  {
+    title: 'Too good to wait',
+    football: { id: 'pfay', sport: 'football', short: 'PFA Young Player of the Year', ask: 'Won PFA Young Player of the Year', rule: 'England’s men’s award, since 1974.', tell: same },
+    nba: { id: 'hs', sport: 'nba', short: 'NBA straight from high school', ask: 'Was drafted straight out of high school', rule: 'Picked in an NBA draft without playing in college.', tell: same },
+  },
+  {
+    title: 'Three of a kind',
+    football: { id: 'clhat', sport: 'football', short: 'Champions League hat-trick', ask: 'Scored a Champions League hat-trick', rule: 'Three or more in one match, since 1992.', tell: same },
+    nba: { id: 'td', sport: 'nba', ranked: true, short: 'Top 25 for triple-doubles', ask: 'Top 25 for NBA triple-doubles', rule: 'Career total, regular season only.', tell: (n) => `${n} triple-doubles` },
+  },
+  {
+    title: 'Dream team',
+    football: { id: 'fifpro', sport: 'football', short: 'World team of the year', ask: 'Made the world team of the year', rule: 'The FIFPRO men’s World 11, since 2005.', tell: same },
+    nba: { id: 'allnba', sport: 'nba', short: 'All-NBA First Team since 2005', ask: 'Made the All-NBA First Team since 2005', rule: 'First team only, from the 2004–05 season on.', tell: same },
+  },
+  {
+    title: 'Forever young',
+    football: { id: 'wc4', sport: 'football', short: 'Went to 4+ World Cups', ask: 'Went to 4 or more World Cups', rule: 'Being in the squad counts.', tell: (n) => `${n} World Cups` },
+    nba: { id: 'old40', sport: 'nba', short: 'Played in the NBA at 40', ask: 'Played in the NBA at 40 or older', rule: 'Any regular season or playoff game.', tell: same },
+  },
+  {
+    title: 'Follow the money',
+    football: { id: 'record', sport: 'football', short: 'Broke the world transfer record', ask: 'Broke the world transfer record', rule: 'The most expensive player ever at the time, since 1960.', tell: same },
+    nba: { id: 'paid', sport: 'nba', short: 'Top 10 NBA salary', ask: 'Had a top 10 NBA salary', rule: 'In any season since 1995–96.', tell: same },
+  },
+  {
+    title: 'Golden touch',
+    football: { id: 'plboot', sport: 'football', short: 'Premier League Golden Boot', ask: 'Won the Premier League Golden Boot', rule: 'Top scorer in a season, ties included.', tell: same },
+    nba: { id: 'contest3', sport: 'nba', short: 'Won the Three-Point Contest', ask: 'Won the Three-Point Contest', rule: 'At NBA All-Star Weekend, since 1986.', tell: same },
+  },
+  {
+    title: 'Big game players',
+    football: { id: 'cltop', sport: 'football', ranked: true, short: 'Top 50 Champions League scorers', ask: 'Top 50 Champions League scorers', rule: 'European Cup goals count, qualifying does not.', tell: (n) => `${n} goals` },
+    nba: { id: 'potop', sport: 'nba', ranked: true, short: 'Top 25 NBA playoff scorers', ask: 'Top 25 NBA playoff scorers', rule: 'Career playoff points.', tell: (n) => `${n} pts` },
+  },
+  {
+    title: 'Career years',
+    football: { id: 'pfa', sport: 'football', short: 'PFA Player of the Year', ask: 'Won PFA Player of the Year', rule: 'Voted for by players in England. The men’s award, since 1974.', tell: same },
+    nba: { id: 'mip', sport: 'nba', short: 'NBA Most Improved Player', ask: 'Won NBA Most Improved Player', rule: 'Since the award began in 1986.', tell: same },
+  },
+  {
+    title: 'Iron men',
+    football: { id: 'apps1000', sport: 'football', short: 'Played 1,000+ matches', ask: 'Played 1,000 or more matches', rule: 'Official senior matches for club and country.', tell: (n) => `${n} matches` },
+    nba: { id: 'games50', sport: 'nba', ranked: true, short: 'Top 50 for NBA games played', ask: 'Top 50 for NBA games played', rule: 'Career total, regular season only.', tell: (n) => `${n} games` },
+  },
+  {
+    title: 'Sharp shooters',
+    football: { id: 'shoe', sport: 'football', short: 'European Golden Shoe', ask: 'Won the European Golden Shoe', rule: 'Top league scorer in Europe, since 1968.', tell: same },
+    nba: { id: 'threes', sport: 'nba', ranked: true, short: 'Top 50 for NBA threes', ask: 'Top 50 for NBA three-pointers', rule: 'Career threes made, regular season only.', tell: (n) => `${n} threes` },
+  },
+  {
+    title: 'Star of the show',
+    football: { id: 'ppots', sport: 'football', short: 'PL Player of the Season', ask: 'Won Premier League Player of the Season', rule: 'The league’s own award, since 1995.', tell: same },
+    nba: { id: 'asmvp', sport: 'nba', short: 'NBA All-Star Game MVP', ask: 'Won All-Star Game MVP', rule: 'Any NBA All-Star Game. Shared awards count.', tell: same },
+  },
 ];
 
 export function statFor(question: Question): Stat {

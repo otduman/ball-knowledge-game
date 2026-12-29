@@ -15,7 +15,7 @@ npm test
 npm run build      # typecheck, then bundle to dist/
 ```
 
-`?try=1` to `?try=7` plays any theme for practice. Nothing is saved or counted.
+`?try=1` to `?try=21` plays any theme for practice. Nothing is saved or counted.
 
 The build is a static site with no backend. Runs and streaks are kept in the
 player's own browser.
@@ -43,7 +43,8 @@ They live in [src/engine/daily.ts](src/engine/daily.ts).
   to the same question: the best known is 10, the least known 100.
 - The score is both sides added up, plus the lighter side again, out of 100.
 - A new theme starts at midnight UTC. They come round in the order they are listed in
-  [src/data/daily.ts](src/data/daily.ts).
+  [src/data/daily.ts](src/data/daily.ts), 21 of them, so three weeks pass before a repeat.
+  Adding one changes which theme falls on which day, today included.
 
 ### How well known a name is
 
@@ -67,7 +68,12 @@ npx vite-node scripts/build-views.ts   # who is looked up now      -> src/data/v
 
 Answers are read from Wikipedia tables, never typed in. The script checks its head
 count where the article gives one, and stops if an answer is missing from the
-roster: refusing a right name is the worst mistake this game can make.
+roster: refusing a right name is the worst mistake this game can make. Add `--show`
+to print every list, and look for missing years after adding one: tables often name
+a winner in a different way once or twice.
+
+A good question has 20 to 130 answers, and enough of them famous. Lists that are mostly
+obscure names, such as World Cup red cards, pay well-known answers next to nothing.
 
 **Run `build-views.ts` again every month or two**, after deleting `.cache/wiki`.
 Nothing updates it by itself.

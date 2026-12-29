@@ -28,6 +28,8 @@ interface Source {
   article: string;
   /** How many different people the article itself says there are, where it does. */
   expect?: number;
+  /** Named in the article but not asked for, by article title. */
+  leaveOut?: readonly string[];
   /** For people listed more than once: count the times, or keep the first and best. */
   repeats?: 'count' | 'best';
   read(text: string): Found[];
@@ -54,7 +56,9 @@ function clean(text: string): string {
 const rowsOf = (text: string): string[] => clean(text).split(/\n\|-[^\n]*/);
 
 /** The first person named in a piece of a table row, as an article title. */
-function person(text: string): string | null {
+function person(row: string): string | null {
+  // Seasons and tournaments are links too: [[1973–74 in English football|1973–74]].
+  const text = row.replace(/\[\[\d{4}[^\]]*\]\]/g, '');
   const sort = /\{\{sort ?name\|([^{}]*)\}\}/i.exec(text);
   const link = /\[\[(?!File:)([^\]|]+)(?:\|[^\]]*)?\]\]/.exec(text);
   if (sort && (!link || sort.index < link.index)) {
@@ -94,6 +98,45 @@ function carried(find: (row: string) => string | null): (row: string) => string 
   let last: string | null = null;
   return (row) => (last = find(row) ?? last);
 }
+
+/** Everybody with a flag beside their name, for lists that put several people in one row. */
+function flagged(row: string): string[] {
+  return [...row.matchAll(/\{\{flag ?icon\|[^{}]*\}\}[\s']*\[\[([^\]|]+)/gi)].map((m) => (m[1] as string).trim());
+}
+
+/** The first person with a flag beside their name in each row. */
+function readFlagged(text: string, note: (row: string) => string | null): Found[] {
+  return rowsOf(text).flatMap((row) => {
+    const says = note(row);
+    // Only as far as the end of that cell: a repeated name is often not a link, and the next link is a club.
+    const title = person(row.slice(row.search(/\{\{flag ?icon\|/i)).split(/\|\|(?![^{]*\}\})|\n\|/)[0] as string);
+    return title && says !== null ? [{ title, note: says }] : [];
+  });
+}
+
+/** Award tables name the winner in a sort template or, now and then, as a plain link. */
+const WINNER = /sortname|scope="?row"?[^\n]*\[\[/;
+
+const year = (row: string): string | null => YEAR.exec(row)?.[0] ?? null;
+
+/** The year a season starts, wherever the row says "2019–20". */
+const season = (row: string): string | null => /\b((?:19|20)\d\d)[–-]\d\d/.exec(row)?.[1] ?? null;
+
+/**
+ * Career leaders, best first, with their totals. Players level on a total share
+ * one cell, so the next number along in their rows is something else, such as
+ * games played. It gives itself away by going up, or by falling much too far.
+ */
+function leaders(text: string, amount: RegExp, nameCell: RegExp = /sortname/): Found[] {
+  let last = Infinity;
+  return read(text, (row) => {
+    const after = row.slice(row.search(nameCell)).replace(/\{\{#expr[^{}]*\}\}/g, '');
+    const n = Number(amount.exec(after)?.[1]?.replace(',', '') ?? NaN);
+    if (n <= last && !(n < last * 0.6 && last !== Infinity)) last = n;
+    return last === Infinity ? null : last.toLocaleString('en-US');
+  }, nameCell);
+}
+const THOUSANDS = /(?:^|\|)\s*'*(\d{1,2},\d{3})'*\s*(?:\||$)/m;
 
 const SOURCES: Source[] = [
   {
@@ -203,6 +246,182 @@ const SOURCES: Source[] = [
       return read(section(t, '== Winners =='), year, /sortname/);
     },
   },
+  {
+    id: 'wcfinal', sport: 'football',
+    article: 'List of FIFA World Cup final goalscorers',
+    read: (t) => {
+      const when = carried((r) => /\[\[(\d{4}) FIFA World Cup final\|/i.exec(r)?.[1] ?? null);
+      // 1950 had no final, and the article counts the match that decided it.
+      const list = section(t, '== FIFA World Cup Final goalscorers ==').replace(/\[\[[^\]|]*\(1950 FIFA World Cup\)\|[^\]]*\]\][^|]*(?:\|[^|]+){2}\}\}/, '[[1950 FIFA World Cup final|1950]]');
+      return rowsOf(list).flatMap((row) => {
+        const note = when(row);
+        // The name comes right after the year, and is only a link the first time.
+        const title = /^\|\s*(?:[^\n]*?World Cup final\|[^\n]*?\|\|)?\s*'*\[\[([^\]|]+)/im.exec(row.trim())?.[1];
+        return title && note ? [{ title: title.trim(), note }] : [];
+      });
+    },
+  },
+  {
+    id: 'fmvp', sport: 'nba', repeats: 'count',
+    article: 'NBA Finals Most Valuable Player',
+    read: (t) => read(section(t, '== Winners =='), carried(year), WINNER),
+  },
+  {
+    id: 'gotm', sport: 'football', repeats: 'count',
+    article: 'Premier League Goal of the Month',
+    read: (t) => read(section(t, '== Winners =='), carried(season), /sortname/),
+  },
+  {
+    id: 'dunk', sport: 'nba', repeats: 'count',
+    article: 'Slam Dunk Contest',
+    read: (t) => readFlagged(section(t, '== Slam Dunk Contest champions =='), (r) => /\[\[(\d{4}) NBA All-Star Game/.exec(r)?.[1] ?? null),
+  },
+  {
+    id: 'fifa100', sport: 'football', expect: 123,
+    article: 'FIFA 100',
+    // The two women on the list. The rest of the football roster is the men's game.
+    leaveOut: ['Michelle Akers', 'Mia Hamm'],
+    read: (t) => read(section(t, '== Players =='), () => '2004', /^\|\s*'*\[\[(?!File:|Forward|Midfielder|Defender|Goalkeeper)/),
+  },
+  {
+    id: 'nba75', sport: 'nba', expect: 76,
+    article: 'NBA 75th Anniversary Team',
+    read: (t) => read(section(t, '=== List ==='), () => '2021', /sortname/),
+  },
+  {
+    id: 'fifpro', sport: 'football', repeats: 'count',
+    article: 'FIFPRO World 11',
+    read: (t) =>
+      rowsOf(section(section(t, "== FIFPRO Men's World 11 =="), '=== Winners ===')).flatMap((row) =>
+        flagged(row).map((title) => ({ title, note: year(row) ?? '' }))),
+  },
+  {
+    id: 'allnba', sport: 'nba', repeats: 'count',
+    article: 'All-NBA Team',
+    read: (t) =>
+      ['=== 1988–89 to 2022–23 ===', '=== 2023–24 to present ==='].flatMap((heading) =>
+        readFlagged(section(t, heading), carried(seasonEnd)).filter((f) => Number(f.note) >= 2005)),
+  },
+  {
+    id: 'pfa', sport: 'football', expect: 45, repeats: 'count',
+    article: "PFA Players' Player of the Year",
+    read: (t) => read(section(t, '== Winners ==').split(/===\s*By country/)[0] as string, season, /sortname|in English football/),
+  },
+  {
+    id: 'mip', sport: 'nba',
+    article: 'NBA Most Improved Player',
+    read: (t) => read(section(t, '== Winners =='), carried(seasonEnd), WINNER),
+  },
+  {
+    id: 'wc4', sport: 'football',
+    article: 'List of players who have appeared in the most FIFA World Cups',
+    read: (t) => read(section(t, '== Tournaments =='), (r) => String((r.match(/\b(?:19|20)\d\d\b(?=\)?(?:,|\s*\|))/g) ?? []).length), /sortname/),
+  },
+  {
+    id: 'old40', sport: 'nba',
+    article: 'List of oldest and youngest NBA players',
+    read: (t) =>
+      read(section(section(t, '== Oldest players =='), '=== All-time ==='), (r) => {
+        // Birthday, then the last game, which an active player has not had yet.
+        const dates = /\{\{ayd\|([\d|]+)\}\}/.exec(r)?.[1]?.split('|').map(Number);
+        if (!dates) return null;
+        const now = new Date();
+        const [y = 0, m = 0, d = 0, y2 = now.getFullYear(), m2 = now.getMonth() + 1, d2 = now.getDate()] = dates;
+        const years = y2 - y - (m2 < m || (m2 === m && d2 < d) ? 1 : 0);
+        return years >= 40 ? String(years) : null;
+      }, /sortname/),
+  },
+  {
+    // The introduction says 47, but 53 awards with five double winners is 48.
+    id: 'pfay', sport: 'football', expect: 48, repeats: 'count',
+    article: 'PFA Young Player of the Year',
+    read: (t) => read(section(t, '== Winners ==').split(/==\s*Breakdown/)[0] as string, season, /sortname|in English football/),
+  },
+  {
+    id: 'hs', sport: 'nba',
+    article: 'NBA high school draftees',
+    read: (t) => read(section(t, '== List =='), carried((r) => /\[\[(\d{4}) NBA draft/i.exec(r)?.[1] ?? null), /sortname/),
+  },
+  {
+    // The introduction says 124, but it lags the table: 173 hat-tricks to the table's 177.
+    id: 'clhat', sport: 'football', expect: 128, repeats: 'count',
+    article: 'List of UEFA Champions League hat-tricks',
+    read: (t) => read(section(t, '== Hat-tricks =='), carried((r) => /\{\{dts\|[^{}]*?(\d{4})/.exec(r)?.[1] ?? null), /scope="row" data/),
+  },
+  {
+    id: 'td', sport: 'nba',
+    article: 'List of NBA career triple-double leaders',
+    read: (t) => leaders(section(t, '== Triple-double leaders =='), /\|\s*(\d{2,3})\s*(?:\||$)/m, /sortname|bgcolor="[^"]+"\s*\|\s*\[\[/),
+  },
+  {
+    id: 'cltop', sport: 'football',
+    article: 'List of UEFA Champions League top scorers',
+    read: (t) => read(section(t, '== All-time top scorers =='), (r) => /^\|\s*'*(\d{2,3})'*\s*$/m.exec(r.slice(r.indexOf('scope="row"')))?.[1] ?? null, /scope="row"/),
+  },
+  {
+    id: 'potop', sport: 'nba', expect: 25,
+    article: 'List of NBA career playoff scoring leaders',
+    read: (t) => leaders(section(t, '== Scoring leaders =='), THOUSANDS),
+  },
+  {
+    id: 'shoe', sport: 'football', repeats: 'count',
+    article: 'European Golden Shoe',
+    read: (t) => readFlagged(section(t, '== Winners ==').split('=== Multiple winners')[0] as string, carried(season)),
+  },
+  {
+    id: 'threes', sport: 'nba', expect: 50,
+    article: 'List of NBA career 3-point scoring leaders',
+    read: (t) => leaders(section(t, '== List of 3-point scoring leaders =='), THOUSANDS),
+  },
+  {
+    id: 'plboot', sport: 'football', repeats: 'count',
+    article: 'Premier League Golden Boot',
+    read: (t) => read(section(t, '== Winners =='), carried(season), WINNER),
+  },
+  {
+    id: 'contest3', sport: 'nba', repeats: 'count',
+    article: 'Three-Point Contest',
+    read: (t) => readFlagged(section(t, '== Winners =='), (r) => /\[\[(\d{4}) NBA All-Star Game/.exec(r)?.[1] ?? null),
+  },
+  {
+    id: 'record', sport: 'football',
+    article: 'List of most expensive association football transfers',
+    read: (t) =>
+      readFlagged(section(t, '=== Historical progression ==='), (r) => /^\|\s*(\d{4})\b/m.exec(r)?.[1] ?? null)
+        .filter((f) => Number(f.note) >= 1960),
+  },
+  {
+    id: 'paid', sport: 'nba', repeats: 'count',
+    article: 'List of highest-paid NBA players by season',
+    read: (t) =>
+      [...t.matchAll(/^===\s*(\d{4})–(\d{4})\s*===$/gm)].flatMap(([heading, , end]) =>
+        read(section(t, heading), (r) => (/\$\d|\[\[[^\n]*\[\[/.test(r) ? (end as string) : null), /^\|[^\n]*\[\[/)),
+  },
+  {
+    id: 'apps1000', sport: 'football',
+    article: "List of men's footballers with 1,000 or more official appearances",
+    read: (t) =>
+      rowsOf(section(t, '== Ranking ==')).flatMap((row) => {
+        const name = /align="left"\s*\|\s*\{\{#invoke:flag\|icon\|[^{}]*\}\}\s*'*\[\[([^\]|]+)/.exec(row.replace(/\n\| align="left" \|[\s\S]*/, ''))?.[1];
+        const apps = /\|\s*'*(1,\d{3})\+?'*\s*$/m.exec(row)?.[1];
+        return name && apps ? [{ title: name.trim(), note: apps }] : [];
+      }),
+  },
+  {
+    id: 'games50', sport: 'nba', expect: 50,
+    article: 'List of NBA career games played leaders',
+    read: (t) => leaders(section(t, '== Games played leaders =='), THOUSANDS),
+  },
+  {
+    id: 'ppots', sport: 'football', repeats: 'count',
+    article: 'Premier League Player of the Season',
+    read: (t) => read(section(t, '== Winners =='), carried(season), WINNER),
+  },
+  {
+    id: 'asmvp', sport: 'nba', repeats: 'count',
+    article: 'NBA All-Star Game Most Valuable Player',
+    read: (t) => read(section(t, '== Winners =='), carried((r) => /\[\[(\d{4}) NBA All-Star/.exec(r)?.[1] ?? null), WINNER),
+  },
 ];
 
 interface Revision { timestamp: string; slots: { main: { content: string } } }
@@ -221,7 +440,7 @@ async function main(): Promise<void> {
   const lists: Array<{ source: Source; asOf: string; found: Found[] }> = [];
   for (const source of SOURCES) {
     const { text, asOf } = await article(source.article);
-    lists.push({ source, asOf, found: source.read(text) });
+    lists.push({ source, asOf, found: source.read(text).filter((f) => !source.leaveOut?.includes(f.title)) });
   }
 
   const people = JSON.parse(readFileSync('scripts/people.json', 'utf8')) as Record<string, string>;
