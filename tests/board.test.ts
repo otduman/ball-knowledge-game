@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { softBreak } from '../src/ui/board';
+import { softBreak, wordWidth } from '../src/ui/board';
 
 describe('styles.css', () => {
   // An unclosed rule does not fail loudly: browsers that support CSS nesting
@@ -26,6 +26,14 @@ describe('styles.css', () => {
 });
 
 const SHY = '­';
+
+describe('wordWidth', () => {
+  it('knows that letters are not equally wide', () => {
+    expect(wordWidth('Westbrook')).toBeGreaterThan(wordWidth('Filipelli'));
+    expect(wordWidth('Bronckhorst')).toBeCloseTo(8.72, 0);
+    expect(wordWidth('WWW')).toBe(wordWidth('www'));
+  });
+});
 
 describe('softBreak', () => {
   it('leaves names that fit a phone cell alone', () => {

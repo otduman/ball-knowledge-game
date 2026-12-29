@@ -35,6 +35,10 @@
   --slot-edge: rgba(22, 17, 15, 0.38);
   --card-edge: #16110f;
 
+  /* Club bands */
+  --band-edge: rgba(22, 17, 15, 0.55);
+  --gold: #e3a82b;
+
   /* The bottom bar and its button invert against the page in light mode. In
      dark mode inverting again would put a floodlight at the bottom of the
      screen, so they become raised surfaces instead. */
@@ -78,6 +82,7 @@
     --slot: rgba(244, 231, 221, 0.03);
     --slot-edge: rgba(244, 231, 221, 0.3);
     --card-edge: rgba(244, 231, 221, 0.5);
+    --band-edge: rgba(244, 231, 221, 0.5);
 
     --bar-bg: #241e18;
     --bar-fg: #f4e7dd;
@@ -211,18 +216,18 @@ h1 span {
    heading all read at the same weight; the ticket makes each row one object
    and lets the heading run the full width above its cells. */
 .board {
-  --stub: 44px;
-  --body-pad: 9px;
+  --stub: 34px;
+  --body-pad: 11px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 12px;
 }
 
 /* Sport headings sit over the cell columns, which start after the stub. */
 .colhead {
   display: grid;
-  gap: 8px;
-  padding: 0 calc(var(--body-pad) + 1.5px) 0 calc(var(--stub) + var(--body-pad) + 1.5px);
+  gap: 10px;
+  padding: 0 calc(var(--body-pad) + 1.5px) 0 calc(var(--stub) + var(--body-pad) + 4.5px);
   margin-bottom: -1px;
 }
 
@@ -234,7 +239,7 @@ h1 span {
   font-size: clamp(12px, 3.6vw, 16px);
   line-height: 0.95;
   letter-spacing: -0.02em;
-  padding: 0 2px 5px;
+  padding: 0 0 5px;
   background: transparent;
   border: 0;
   color: inherit;
@@ -325,7 +330,7 @@ button.rowhead .lbl {
 }
 .stub b {
   font-family: var(--display);
-  font-size: 28px;
+  font-size: 24px;
   line-height: 0.9;
   font-weight: 400;
 }
@@ -345,13 +350,16 @@ button.rowhead .lbl {
   padding: var(--body-pad) var(--body-pad) var(--body-pad) calc(var(--body-pad) + 3px);
 }
 
+/* The kind of question sits across from the heading, not boxed above it: the
+   line it took is better spent as room inside the cells. */
 .rowhead {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
   width: 100%;
-  margin: 0 0 8px;
+  margin: 0 0 11px;
   padding: 0;
   text-align: left;
   background: transparent;
@@ -366,12 +374,15 @@ button.rowhead .lbl {
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  padding: 2px 5px;
-  border: 1.2px solid var(--ink);
-  border-radius: 3px;
+  color: var(--ink-soft);
   line-height: 1.2;
 }
+/* A line of explanation already says what kind of question it is. */
+.rowhead:has(.sub) .tag {
+  display: none;
+}
 .rowhead .lbl {
+  order: -1;
   font-family: var(--display);
   text-transform: uppercase;
   font-size: clamp(14px, 4.4vw, 19px);
@@ -381,6 +392,7 @@ button.rowhead .lbl {
 /* The member countries, inline under the heading — the explanation belongs on
    the board, not hidden behind a tap. */
 .rowhead .sub {
+  flex-basis: 100%;
   font-family: var(--mono);
   font-size: 9px;
   line-height: 1.35;
@@ -390,7 +402,7 @@ button.rowhead .lbl {
 
 .cells {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 /* A cell holds a two-line name and a score — about 60px of content, so its
@@ -404,8 +416,8 @@ button.rowhead .lbl {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 6px 6px 6px 10px;
+  gap: 6px;
+  padding: 12px 8px;
   cursor: pointer;
   overflow: hidden;
   font: inherit;
@@ -436,30 +448,95 @@ button.rowhead .lbl {
   line-height: 1;
 }
 
+/* The colours of the clubs asked about, laid across the top like a scarf, where
+   they cost the text no width. Prizes are gold; anything else is the sport's. */
+.band {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 8px;
+  display: flex;
+}
+.band i {
+  flex: 1;
+  background: var(--sport, var(--hit));
+}
+.band i + i {
+  border-left: 1px solid var(--band-edge);
+}
+/* White clubs vanish on a white card, and black ones on a dark one. */
+.band .kit,
+.band .prize {
+  border-bottom: 1px solid var(--band-edge);
+}
+.band .kit {
+  background: linear-gradient(var(--main) 60%, var(--second) 60%);
+}
+.band .prize {
+  background: var(--gold);
+}
+
 /* Themed rows put a different question to each sport, so the question sits in
-   the cell. It is what the player has to read, so it outranks the plus. */
+   the cell: what it is about in bold, then the condition. */
 .cell .ask {
-  font-size: clamp(11.5px, 3.3vw, 14px);
-  font-weight: 700;
-  line-height: 1.18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
   text-align: center;
   text-wrap: balance;
-  color: var(--ink);
-  max-width: 100%;
   overflow-wrap: break-word;
+  color: var(--ink);
+}
+.ask-main,
+.ask.equal .ask-detail {
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 700;
+  line-height: 1.12;
+  color: var(--ink);
+}
+.ask-detail {
+  font-size: clamp(11px, 3vw, 12.5px);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink-soft);
 }
 .asks .cell {
-  gap: 7px;
-  padding-top: 9px;
-  padding-bottom: 9px;
+  gap: 9px;
+  padding: 19px 8px 12px;
 }
-/* Once answered the name takes over and the question becomes its caption. */
+/* Questions line up along the top of a row and points along the bottom, however
+   many lines either half runs to. */
+.asks .cell.solved {
+  justify-content: flex-start;
+}
+.asks .cell.solved .stamp {
+  margin-top: auto;
+}
+.cell.solved {
+  padding-top: 18px;
+}
+/* Once answered the name takes over: the question shrinks to a caption, and a
+   rule keeps it apart from the player's first name. */
 .asks .cell.solved .ask,
 .asks .cell.dead .ask {
-  font-size: clamp(9px, 2.6vw, 11px);
-  font-weight: 600;
-  color: var(--ink-soft);
+  gap: 1px;
   animation: none;
+}
+.asks .cell.solved .ask-main,
+.asks .cell.dead .ask-main,
+.asks .cell.solved .equal .ask-detail,
+.asks .cell.dead .equal .ask-detail {
+  font-size: clamp(10px, 2.9vw, 12px);
+}
+.asks .cell.solved .ask-detail,
+.asks .cell.dead .ask-detail {
+  font-size: clamp(9.5px, 2.6vw, 11px);
+}
+.asks .cell.solved .nm {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
 }
 
 /* An answer is a white card standing up off the ticket, edged in its sport's
@@ -469,15 +546,6 @@ button.rowhead .lbl {
   background: var(--card);
   border: 1.5px solid var(--card-edge);
   box-shadow: 0 2px 0 var(--card-edge);
-}
-.cell.solved::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  background: var(--sport, var(--hit));
 }
 .cell.solved .nm {
   font-weight: 600;
@@ -493,13 +561,12 @@ button.rowhead .lbl {
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: -0.01em;
-  /* Fitted to the cell: its width over the longest run of letters that cannot
-     break (set as --len by the board), at Archivo Black's capital width of
-     about 0.72em plus a margin. A run too long to fit at a readable size
-     (Papastathopoulos in a 320px phone) wraps at the soft hyphen the board
-     put near its middle, rather than shrinking to something nobody can read
-     or splitting at whichever letter ran out of room. */
-  font-size: clamp(10.5px, calc(100cqi / (var(--len, 8) * 0.78)), 16px);
+  /* Fitted to the cell: its width over that of the widest run of letters that
+     cannot break, which the board works out and sets as --em. A run too long to
+     fit at a readable size (Papastathopoulos in a 320px phone) wraps at the
+     soft hyphen the board put near its middle, rather than shrinking to
+     something nobody can read or splitting at whichever letter ran out of room. */
+  font-size: clamp(10.5px, calc(100cqi / (var(--em, 6) * 1.02)), 16px);
   line-height: 1.02;
   color: var(--ink);
   hyphens: manual;
@@ -556,7 +623,7 @@ button.rowhead .lbl {
     opacity: 1;
   }
 }
-.cell.solved > * {
+.cell.solved > :not(.band) {
   animation: ink 0.28s ease-out both;
 }
 /* The name lands first, then the points. Staggering the two is the difference

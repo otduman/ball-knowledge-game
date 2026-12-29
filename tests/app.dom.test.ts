@@ -207,7 +207,14 @@ describe('themed rows', () => {
     const row = board.rows[depth - 1]!;
     const pair = cells().slice((depth - 1) * board.cols.length);
     const asked = board.cols.map((col) => questionIn(row, col));
-    expect(pair.map((c) => c.querySelector('.ask')?.textContent)).toEqual(asked.map((q) => q.label));
+    pair.forEach((cell, i) => {
+      const ask = asked[i]!;
+      expect(cell.querySelector('.ask-main')?.textContent).toBe(ask.main ?? ask.label);
+      expect(cell.querySelector('.ask-detail')?.textContent ?? '').toBe(ask.detail ?? '');
+      expect(cell.getAttribute('aria-label')).toContain(ask.label);
+      // One stripe per club or prize, so the colours match the question.
+      expect(cell.querySelectorAll('.band i')).toHaveLength(ask.parts?.length ?? 0);
+    });
 
     pair[1]?.click();
     expect(document.getElementById('qualify')?.textContent).toContain(asked[1]!.hint);
@@ -224,7 +231,9 @@ describe('themed rows', () => {
     for (let d = 1; d <= depth; d++) fillRow(d);
     const solved = cells()[(depth - 1) * board.cols.length]!;
     expect(solved.classList.contains('solved')).toBe(true);
-    expect(solved.textContent).toContain(questionIn(board.rows[depth - 1]!, board.cols[0]!).label);
+    const ask = questionIn(board.rows[depth - 1]!, board.cols[0]!);
+    expect(solved.textContent).toContain(ask.main ?? ask.label);
+    expect(solved.querySelector('.band')).not.toBeNull();
   });
 });
 

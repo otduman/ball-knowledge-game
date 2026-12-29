@@ -21,7 +21,7 @@ score; rarity is the tiebreaker.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 128 tests
+npm test           # 129 tests
 npm run build      # typecheck, then bundle to dist/
 ```
 
@@ -261,13 +261,23 @@ think about places or spelling before reading the whole label. The next row
 waits below as a dashed, sealed ticket.
 
 The three cell states no longer share a look. An empty cell is a dashed slot
-with a solid "+" disc; an answer is a white card standing off the ticket, edged
-in its sport's colour, with the surname in display type; a refused guess is red
+with a solid "+" disc; an answer is a white card standing off the ticket,
+with the surname in display type; a refused guess is red
 and says so. Football is green and the NBA orange from the column heading down
-to every answer, and the refusal red was pushed toward rose in dark mode where
+to every score, and the refusal red was pushed toward rose in dark mode where
 it otherwise sat next to the NBA's orange.
 
-Surnames are fitted to the cell from their longest unbreakable run, so
+**Club colours lie across the top of a cell**, like a scarf: one club fills the
+band, two share it, and a prize is gold. Cells that name neither get their
+sport's colour. The band sits on top because side edges took width from the
+names. Only colours are used, set per club in [career.ts](src/data/career.ts):
+crests and logos are trademarks.
+
+**A question is set on two lines**, the club or prize in bold and the condition
+under it. Once answered it shrinks to a caption above a thin rule, so it no
+longer runs into the player's first name.
+
+Surnames are fitted to the cell from the measured letter widths of their widest unbreakable run, so
 "Papastathopoulos" shrinks to one line where it can and "Gilgeous-Alexander"
 breaks at its hyphen. A run too long for a 320px phone gets one soft hyphen at
 the vowel-consonant boundary nearest its middle ("Papasta-thopoulos") rather

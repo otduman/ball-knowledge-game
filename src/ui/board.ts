@@ -2,6 +2,8 @@ import { athleteById } from '../data/rosters';
 import type { Athlete } from '../data/types';
 import type { Category, CategoryGroup } from '../engine/categories';
 import { questionIn } from '../engine/categories';
+import type { Ask } from '../engine/categories';
+import { kitOf } from '../data/career';
 import { cellKey } from '../engine/dive';
 import type { Board } from '../engine/grid';
 import { MAX_DEPTH } from '../engine/levels';
@@ -62,8 +64,9 @@ const ROW_TAG: Record<CategoryGroup, string> = {
 /** Generational suffixes belong to the surname: "Porter Jr", never a big "Jr". */
 const SUFFIXES = new Set(['jr', 'jr.', 'sr', 'sr.', 'ii', 'iii', 'iv']);
 
-/** Runs at least this long cannot fit a phone cell on one line at a readable size. */
+/** Runs at least this long, or this wide in em, cannot fit a phone cell on one line at a readable size. */
 const SOFT_BREAK_FROM = 12;
+const SOFT_BREAK_WIDTH = 9;
 
 const VOWEL = /[aeiouy]/i;
 
@@ -76,7 +79,7 @@ const VOWEL = /[aeiouy]/i;
  * the page language, and Greek and Lithuanian surnames are not English words.
  */
 export function softBreak(word: string): string {
-  if (word.length < SOFT_BREAK_FROM) return word;
+  if (word.length < SOFT_BREAK_FROM && wordWidth(word) < SOFT_BREAK_WIDTH) return word;
   const middle = word.length / 2;
   let best = -1;
   for (let i = 2; i < word.length - 3; i++) {
@@ -89,25 +92,43 @@ export function softBreak(word: string): string {
   return best < 0 ? word : `${word.slice(0, best)}­${word.slice(best)}`;
 }
 
+/** Capital widths in Archivo Black, in em, grouped because most letters share one. */
+const CAPITALS: ReadonlyArray<[letters: string, width: number]> = [
+  ["'", 0.28],
+  ['.-', 0.34],
+  ['i', 0.39],
+  ['fjl', 0.67],
+  ['epstz', 0.73],
+  ['abcdrvxy', 0.78],
+  ['m', 0.95],
+  ['w', 1],
+];
+/** G, H, K, N, O, Q and U, and anything unlisted. */
+const WIDE_CAPITAL = 0.84;
+
 /**
- * A word's width in average capitals. The surname font is far from monospaced:
- * a W or M takes about a third more room than other letters, which is enough to
- * push "Westbrook" onto a second line if every letter counts as one.
+ * How wide a word sets, in em. Counting letters was not enough: "Westbrook" and
+ * "Bronckhorst" ran over by one letter while names full of I and L were shrunk
+ * for nothing.
  */
-function runWidth(word: string): number {
-  return word.length + (word.match(/[mw]/gi)?.length ?? 0) * 0.4;
+export function wordWidth(word: string): number {
+  return [...word.toLowerCase()].reduce(
+    (sum, letter) => sum + (CAPITALS.find(([letters]) => letters.includes(letter))?.[1] ?? WIDE_CAPITAL),
+    0,
+  );
 }
 
 /**
- * A surname as a sized node. The type is fitted to the cell from the longest
+ * A surname as a sized node. The type is fitted to the cell from the widest
  * unbreakable run of letters, so "Papastathopoulos" shrinks to fit on one line
  * instead of wrapping mid-word, while "Gilgeous-Alexander" keeps its size and
  * breaks at the hyphen.
  */
 function surnameNode(text: string): HTMLElement {
-  const longestRun = Math.max(...text.split(/[\s-]+/).map(runWidth));
+  // A run keeps the hyphen it ends with, so the hyphen has to fit too.
+  const widest = Math.max(...text.replace(/-/g, '- ').trim().split(/\s+/).map(wordWidth));
   const node = el('span', { className: 'surname', text: text.replace(/[^\s-]+/g, softBreak) });
-  node.style.setProperty('--len', String(Math.max(longestRun, 7)));
+  node.style.setProperty('--em', widest.toFixed(2));
   return node;
 }
 
@@ -129,6 +150,39 @@ function nameNode(athlete: Athlete): HTMLElement {
     node.append(surnameNode(athlete.name));
   }
   return node;
+}
+
+/**
+ * A sport's own question inside its cell, on two lines: what it is about, then
+ * the condition. On one line "Chelsea + Champions League winner" wrapped
+ * wherever it ran out of room, and nothing in it stood out.
+ */
+function askNode(ask: Ask): HTMLElement {
+  const node = el('span', { className: ask.equal ? 'ask equal' : 'ask' });
+  node.append(el('span', { className: 'ask-main', text: ask.main ?? ask.label }));
+  if (ask.detail) node.append(' ', el('span', { className: 'ask-detail', text: ask.detail }));
+  return node;
+}
+
+/**
+ * The band across the top of a cell, in the colours of the clubs it asks about
+ * and gold for a prize. With no club or prize it is the sport's own colour.
+ */
+function bandNode(parts: readonly string[]): HTMLElement {
+  const band = el('span', { className: 'band', attrs: { 'aria-hidden': 'true' } });
+  for (const id of parts.length > 0 ? parts : ['']) {
+    const stripe = el('i');
+    const kit = kitOf(id);
+    if (kit) {
+      stripe.className = 'kit';
+      stripe.style.setProperty('--main', kit[0]);
+      stripe.style.setProperty('--second', kit[1]);
+    } else if (id) {
+      stripe.className = 'prize';
+    }
+    band.append(stripe);
+  }
+  return band;
 }
 
 function solvedCellNode(athlete: Athlete, points: number, rowLabel: string, colLabel: string): HTMLButtonElement {
@@ -305,7 +359,8 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
       const key = cellKey(row.id, col.id);
       const solvedId = solved[key];
       const pool = poolFor(row, col);
-      const question = questionIn(row, col).label;
+      const ask = questionIn(row, col);
+      const question = ask.label;
       let node: HTMLElement | undefined;
 
       if (solvedId) {
@@ -325,7 +380,9 @@ export function renderBoard(container: HTMLElement, view: BoardView, handlers: B
 
       // The two halves ask different things, so each carries its own question.
       // It stays on an answered cell: the name alone does not say what it answered.
-      if (row.ask) node.prepend(el('span', { className: 'ask', text: question }));
+      if (row.ask) node.prepend(askNode(ask));
+      // Answered cells always wear a band; open ones only when there are colours to show.
+      if (solvedId || ask.parts) node.prepend(bandNode(ask.parts ?? []));
       node.dataset.sport = sportOf(col);
       node.dataset.key = key;
       cells.append(node);

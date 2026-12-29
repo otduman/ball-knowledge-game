@@ -61,8 +61,19 @@ export type CategoryGroup =
 
 /** How one sport's cell puts a row's question. */
 export interface Ask {
+  /** The whole question in one line, for the prompt, the results and screen readers. */
   label: string;
   hint: string;
+  /**
+   * The same question as the cell sets it: what it is about, then the rest.
+   * Without `main` the label is short enough to stand alone.
+   */
+  main?: string;
+  detail?: string;
+  /** Both lines matter equally, as with two clubs. */
+  equal?: boolean;
+  /** Clubs and honours asked about, which is what the cell's colours come from. */
+  parts?: readonly string[];
 }
 
 export interface Category {
