@@ -164,7 +164,7 @@ export function verdictOf({ football, nba, rating }: Score): Verdict {
 const ICON: Record<SportId, string> = { football: '⚽', nba: '🏀' };
 
 /** Never names an answer, so posting it cannot spoil the day. */
-export function shareText(run: Run): string {
+export function shareText(run: Run, link: string): string {
   const score = scoreOf(run);
   const marks = SIDES.map(
     (sport) =>
@@ -172,7 +172,7 @@ export function shareText(run: Run): string {
         .map((p) => (!p.answer ? '⬜' : p.answer.points >= 70 ? '🟪' : p.answer.points >= 40 ? '🟦' : '🟩'))
         .join('')}`,
   );
-  return [`Ball Knowledge No. ${run.day}: ${score.rating}/100`, ...marks, verdictOf(score).title].join('\n');
+  return [`Ball Knowledge No. ${run.day}: ${score.rating}/100`, ...marks, verdictOf(score).title, link].join('\n').trim();
 }
 
 /* ---- kept in the browser ---- */

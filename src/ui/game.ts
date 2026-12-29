@@ -28,6 +28,7 @@ import { paint } from './paint';
 import type { Weighing } from './scale';
 import { COLOUR } from './scale';
 import { Typing } from './typing';
+import { count } from './visits';
 
 /** From the last ball falling to the result, long enough to watch the scale settle. */
 const LAST_LOOK_MS = 3200;
@@ -202,6 +203,7 @@ class Game {
       if (this.run.day === next.day) this.scale.drop(sport, points);
     }, DROP_MS);
     if (!isOver(next)) return;
+    if (!this.practice) count('finished');
     this.endTimer = window.setTimeout(() => {
       this.ended = true;
       this.render();
@@ -272,7 +274,8 @@ class Game {
 
   /** The phone's own share sheet where there is one, or a copy to paste. */
   private async share(label: HTMLElement): Promise<void> {
-    const text = shareText(this.run);
+    const home = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? '';
+    const text = shareText(this.run, home);
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       try {
         return await navigator.share({ text });
@@ -324,5 +327,8 @@ export function start(scale: Weighing, options: StartOptions = {}): void {
   const { now = new Date(), query = window.location.search, onTyped = () => {} } = options;
   const wanted = Number(new URLSearchParams(query).get('try'));
   const practice = Number.isInteger(wanted) && wanted >= 1 && wanted <= THEMES.length;
-  new Game(scale, practice ? wanted : dayNumber(now), practice, onTyped);
+  const today = dayNumber(now);
+  count('/');
+  if (daysPlayed().some((day) => day < today)) count('came back another day');
+  new Game(scale, practice ? wanted : today, practice, onTyped);
 }

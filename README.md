@@ -20,6 +20,20 @@ npm run build      # typecheck, then bundle to dist/
 The build is a static site with no backend. Runs and streaks are kept in the
 player's own browser.
 
+## Putting it online
+
+Every push to `main` is tested, built and put on GitHub Pages by
+[pages.yml](.github/workflows/pages.yml). It needs one setting, once: on GitHub, Settings,
+Pages, Source, "GitHub Actions". The address is <https://otduman.github.io/ball-knowledge-game/>.
+If it moves, change the three addresses at the top of [index.html](index.html); shared
+results take their link from there.
+
+`public/preview.jpg` is the picture chat apps show beside a link.
+
+Visits are counted by [GoatCounter](https://www.goatcounter.com), without cookies, once
+`CODE` in [src/ui/visits.ts](src/ui/visits.ts) is filled in. It counts pages opened, days
+finished, and visits by people who had finished an earlier day.
+
 ### Why Vite 6 and not 8
 
 **Do not upgrade Vite past 6.x without upgrading Node first.** Vite 7 and 8
