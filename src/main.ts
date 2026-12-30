@@ -2,6 +2,7 @@ import { prepareSearch } from './engine/search';
 import { openingSides, start } from './ui/game';
 import { layoutFor } from './ui/layout';
 import { byId } from './ui/dom';
+import { loadPicker } from './ui/paint';
 import { Scale } from './ui/scale';
 
 const stage = byId('stage');
@@ -23,13 +24,17 @@ async function fit(): Promise<void> {
 }
 
 async function open(): Promise<void> {
-  await scale.use(openingSides().sides);
-  await Promise.all([fit(), document.fonts.load("40px 'League Gothic'").catch(() => {})]);
+  const { sides, sure } = openingSides();
+  await scale.use(sides);
+  // Somebody new sees all four sports first, so none of them may come late.
+  const picker = sure ? undefined : loadPicker().catch(() => {});
+  await Promise.all([fit(), picker, document.fonts.load("40px 'League Gothic'").catch(() => {})]);
   await start(scale, { onTyped: () => void fit() });
   window.addEventListener('resize', () => void fit());
   byId('wait').remove();
   // By the time a plus is pressed, the names are ready.
   window.setTimeout(prepareSearch, 300);
+  window.setTimeout(() => void loadPicker().catch(() => {}), 1500);
 }
 
 open().catch((error: unknown) => {
