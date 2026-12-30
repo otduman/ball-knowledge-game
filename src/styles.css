@@ -56,6 +56,7 @@ header { padding: 14px 24px 0; }
 .names b { margin: 0 6px; font-weight: 500; opacity: .75; }
 .nba .names b { margin-left: 0; }
 .names .wrong { text-decoration: line-through; opacity: .6; }
+.names .rarest, .names .rarest b { color: #f7cf6b; opacity: 1; }
 .question { min-height: 56px; margin: 8px 0 4px; color: var(--colour); font-size: 29px; line-height: .95; letter-spacing: .01em; }
 .add { display: flex; align-items: center; gap: 12px; min-height: 80px; }
 .nba .add { flex-direction: row-reverse; }
@@ -163,6 +164,7 @@ p.next b { display: block; color: var(--paper); }
 #matches button { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; font: 400 29px var(--poster); letter-spacing: .01em; text-align: left; }
 #matches img { flex: none; width: 36px; height: 36px; }
 #matches span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#matches small { flex: none; margin-left: auto; font: 500 16px var(--text); opacity: .75; }
 #matches mark { background: none; color: var(--colour); }
 #matches [aria-selected='true'] span, #matches button:hover span { box-shadow: inset 0 -3px 0 -1px var(--colour); }
 
@@ -175,6 +177,7 @@ p.next b { display: block; color: var(--paper); }
 #lists h3 { min-height: 49px; margin-bottom: 6px; color: var(--colour); font-size: 25px; line-height: .98; }
 #lists li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 16px; break-inside: avoid; }
 #lists b { font-weight: 500; opacity: .7; }
+#lists section > p { margin-top: 10px; font-size: 15px; opacity: .75; }
 #lists .mine, #lists .mine b { color: var(--colour); font-weight: 700; opacity: 1; }
 #answers-foot {
   position: absolute;

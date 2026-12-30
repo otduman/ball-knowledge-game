@@ -2,8 +2,8 @@ import type { SportId } from './types';
 
 /**
  * The clubs and honours recorded for each athlete. Deliberately short lists: a
- * casual fan should recognise every name here. Only the All-Star honour is used
- * by the game today, for ranking fame.
+ * casual fan should recognise every name here. The game does not use
+ * them directly; `scripts/build-stats.ts` asks the same categories again.
  *
  * Which Wikipedia categories feed each id lives in `scripts/career-sources.ts`,
  * so none of that is shipped to the player.

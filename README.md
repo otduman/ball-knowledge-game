@@ -54,14 +54,20 @@ They live in [src/engine/daily.ts](src/engine/daily.ts).
 
 - Five names, at least one in each sport. A wrong name uses one up and weighs nothing.
 - A right name is worth 10 to 100, by how well known it is among the right answers
-  to the same question: the best known is 10, the least known 100.
+  to the same question: the best known is 10, the least known 100. On a list of hundreds,
+  such as everyone who played for Arsenal, points climb quickly for the first names and
+  reach 100 at the 200th best known, so a long list pays a fan about as well as a short one.
+- A name worth 95 or more is super rare: the page goes dark, the ball falls burning, the
+  hit throws gold paint everywhere and the page says BALL KNOWLEDGE
+  ([src/ui/superrare.ts](src/ui/superrare.ts)). It stays gold in
+  the list and is 🟨 in a shared result. Nobody who asked for less motion sees the show.
 - The score is both sides added up, plus the lighter side again. Every hundred points is a
   level: Bench, Starter, All-Star, MVP, GOAT.
 - The end shows your score on a painted hill of a hundred players, with a ball of your
   stronger sport. The hundred are an estimate (`src/engine/crowd.ts`, made by
   `scripts/estimate-crowd.ts`) and the page says so: nobody's scores are collected.
 - A new theme starts at midnight UTC. They come round in the order they are listed in
-  [src/data/daily.ts](src/data/daily.ts), 21 of them, so three weeks pass before a repeat.
+  [src/data/daily.ts](src/data/daily.ts), 42 of them, so six weeks pass before a repeat.
   Adding one changes which theme falls on which day, today included.
 
 ### How well known a name is
@@ -80,23 +86,45 @@ counting real answers fixes that, which needs a small server and enough players.
 ## The questions
 
 ```bash
-npx vite-node scripts/build-stats.ts   # who answers each question -> src/data/stats.json
-npx vite-node scripts/build-views.ts   # who is looked up now      -> src/data/views.json
+npx vite-node scripts/build-stats.ts   # who answers each question, and everyone the search box knows
+npx vite-node scripts/build-views.ts   # who is looked up now
 ```
 
-Answers are read from Wikipedia tables, never typed in. The script checks its head
-count where the article gives one, and stops if an answer is missing from the
-roster: refusing a right name is the worst mistake this game can make. Add `--show`
-to print every list, and look for missing years after adding one: tables often name
-a winner in a different way once or twice.
+The first writes [stats.json](src/data/stats.json) and [players.json](src/data/players.json),
+the second fills the reads into players.json. Both files are generated, so do not
+hand-edit them.
 
-A good question has 20 to 130 answers, and enough of them famous. Lists that are mostly
+Answers are read from Wikipedia tables and categories, never typed in, and matched by
+Wikidata id, so a namesake cannot slip in. The script checks its head count where the
+article gives one, and every answer goes into the search box: refusing a right name is
+the worst mistake this game can make. Add `--show` to print the tables' names, and look
+for missing years after adding one: tables often name a winner in a different way once
+or twice. Then add a few known names to "get the well-known facts right" in
+[tests/daily.test.ts](tests/daily.test.ts).
+
+Wikipedia's club categories include some players who never left the academy, such as
+Ryan Giggs at Man City. The well-known ones are listed in `ACADEMY_ONLY` in the script.
+
+A question needs 20 answers or more, and enough of them famous. Lists that are mostly
 obscure names, such as World Cup red cards, pay well-known answers next to nothing.
 
-**Run `build-views.ts` again every month or two**, after deleting `.cache/wiki`.
-Nothing updates it by itself.
+**Every month or two**, delete `.cache/wiki` and run both again, for new results,
+transfers and reads. Nothing updates by itself. The first takes about an hour from
+nothing and the second about
+half an hour, because Wikimedia allows ten requests a minute. Saved runs keep working: ids do not change.
 
 ## The players
+
+The search box knows everybody who has played in the NBA, everybody who has played in
+the Premier League or for the ten football clubs that are asked about, and every male
+footballer with an article in 25 languages. Players born before 1950 need 8 languages,
+unless a table names them.
+
+### The checked roster
+
+About 2,100 of them were picked and checked by hand. The site does not use these files
+directly: `build-stats.ts` takes ids, nicknames and preferred spellings from them, and
+the rest is there for new questions.
 
 Rosters live in [src/data/rosters/](src/data/rosters/) as pipe-delimited text:
 
@@ -105,8 +133,7 @@ Name | Country | pop | alias; alias
 Sadio Mane|Senegal|30|Sadio Mané
 ```
 
-`pop` only orders search results. A malformed row throws when the page loads
-rather than disappearing silently.
+A malformed row throws rather than disappearing silently.
 
 ```bash
 npx vite-node scripts/resolve-people.ts    # after a roster change: tie each athlete to an article
@@ -118,9 +145,7 @@ npx vite-node scripts/list-unmatched.ts    # athletes with no enrichment data
 ```
 
 `enrichment.json` is **generated, so do not hand-edit it**. It is committed so
-builds stay offline and reproducible. The game itself
-only uses the language count and the All-Star honour from it today; the rest is
-there for new questions.
+builds stay offline and reproducible.
 
 **Step 1 decides who each athlete is.** [people.json](scripts/people.json) ties
 every athlete to one English Wikipedia article. A match must pass a sport check

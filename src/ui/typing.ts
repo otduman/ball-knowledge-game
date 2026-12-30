@@ -1,6 +1,8 @@
 import type { Question } from '../data/daily';
-import type { Athlete, SportId } from '../data/types';
-import { MIN_QUERY_LENGTH, searchAthletes } from '../engine/search';
+import type { Player } from '../data/players';
+import type { SportId } from '../data/types';
+import { MIN_QUERY_LENGTH, searchPlayers } from '../engine/search';
+import { findTyped, normalize } from '../util/text';
 import { byId, el } from './dom';
 import { paint } from './paint';
 import { COLOUR } from './scale';
@@ -19,11 +21,11 @@ export class Typing {
   private readonly tip = byId('tip');
   private sport: SportId | null = null;
   private exclude: ReadonlySet<string> = new Set();
-  private found: Athlete[] = [];
+  private found: Player[] = [];
   private active = 0;
 
   constructor(
-    private readonly onName: (sport: SportId, athlete: Athlete) => void,
+    private readonly onName: (sport: SportId, athlete: Player) => void,
     /** Given the sport when it was closed without naming anyone. */
     private readonly onClose: (sport: SportId | null) => void,
   ) {
@@ -67,12 +69,16 @@ export class Typing {
     const { sport } = this;
     if (!sport) return;
     const typed = this.input.value.trim();
-    this.found = searchAthletes(typed, { sport, limit: LIMIT, exclude: this.exclude });
+    this.found = searchPlayers(typed, { sport, limit: LIMIT, exclude: this.exclude });
     this.active = 0;
+    const names = this.found.map((p) => normalize(p.name));
+    const twice = (name: string) => names.filter((n) => n === normalize(name)).length > 1;
     this.list.replaceChildren(...this.found.map((athlete, i) => {
       const option = el('button', { attrs: { type: 'button', role: 'option', id: `match-${i}`, tabindex: '-1' } }, [
         el('img', { attrs: { src: paint(`ball_${sport}${i % 3}_0`), alt: '' } }),
         marked(athlete.name, typed),
+        // Two players of one name are told apart by when they were born.
+        ...(athlete.born && twice(athlete.name) ? [el('small', { text: `born ${athlete.born}` })] : []),
       ]);
       option.addEventListener('click', () => this.choose(i));
       return el('li', { attrs: { role: 'presentation' } }, [option]);
@@ -114,8 +120,8 @@ export class Typing {
 
 /** The name, with the typed letters picked out. */
 function marked(name: string, typed: string): HTMLElement {
-  const at = typed ? name.toLowerCase().indexOf(typed.toLowerCase()) : -1;
-  if (at < 0) return el('span', { text: name });
-  const end = at + typed.length;
+  const found = findTyped(name, typed);
+  if (!found) return el('span', { text: name });
+  const [at, end] = found;
   return el('span', {}, [name.slice(0, at), el('mark', { text: name.slice(at, end) }), name.slice(end)]);
 }

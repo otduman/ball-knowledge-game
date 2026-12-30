@@ -10,18 +10,19 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const UA = 'BallKnowledgeGame/0.1 (roster enrichment)';
+const UA = 'trivia-data-script/1.0';
 const CACHE = resolve(process.cwd(), '.cache/wiki');
-const SPACING_MS = 5000;
+/** Wikimedia lets a script without a name and address ask ten times a minute. */
+const SPACING_MS = 6200;
 const ATTEMPTS = 8;
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 let lastRequest = 0;
 
 /** Throws when every attempt fails: a silently dropped batch looks like missing data. */
-export async function getJson<T>(url: string): Promise<T> {
+export async function getJson<T>(url: string, { fresh = false } = {}): Promise<T> {
   const file = resolve(CACHE, `${createHash('sha1').update(url).digest('hex')}.json`);
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as T;
+  if (!fresh && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as T;
 
   let status = 'no response';
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
@@ -34,8 +35,10 @@ export async function getJson<T>(url: string): Promise<T> {
       const text = await res.text();
       const data = JSON.parse(text) as T & { error?: { info: string } };
       if (!data.error) {
-        mkdirSync(CACHE, { recursive: true });
-        writeFileSync(file, text, 'utf8');
+        if (!fresh) {
+          mkdirSync(CACHE, { recursive: true });
+          writeFileSync(file, text, 'utf8');
+        }
         return data;
       }
       // "Search is currently too busy" arrives as a 200 with an error inside.

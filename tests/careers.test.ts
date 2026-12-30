@@ -3,6 +3,7 @@ import people from '../scripts/people.json';
 import { CLUB_SOURCES, HONOUR_SOURCES } from '../scripts/career-sources';
 import { CLUBS, HONOURS } from '../src/data/career';
 import { ATHLETES } from '../src/data/rosters';
+import { PLAYERS } from '../src/data/players';
 import { isFamous } from '../src/engine/fame';
 
 const named = (name: string) => {
@@ -111,9 +112,10 @@ describe('clubs and honours', () => {
 
 describe('fame', () => {
   it('means someone a casual fan would name', () => {
+    const famous = (name: string) => PLAYERS.some((p) => p.name === name && isFamous(p));
     for (const name of ['Lionel Messi', 'David Beckham', 'LeBron James', 'Michael Jordan', 'Stephen Curry']) {
-      expect(isFamous(named(name)), name).toBe(true);
+      expect(famous(name), name).toBe(true);
     }
-    expect(isFamous(named('Zaza Pachulia'))).toBe(false);
+    expect(famous('Zaza Pachulia')).toBe(false);
   });
 });

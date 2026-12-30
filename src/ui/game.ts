@@ -1,8 +1,9 @@
 import type { Question } from '../data/daily';
 import { THEMES } from '../data/daily';
-import { ATHLETES } from '../data/rosters';
+import type { Player } from '../data/players';
+import { PLAYERS } from '../data/players';
 import { sportById } from '../data/sports';
-import type { Athlete, SportId } from '../data/types';
+import type { SportId } from '../data/types';
 import { dayNumber, streak, untilNext } from '../engine/calendar';
 import type { Run } from '../engine/daily';
 import {
@@ -24,6 +25,7 @@ import {
   themeFor,
   verdictOf,
 } from '../engine/daily';
+import { SUPER_RARE } from '../engine/scoring';
 import { copyText } from './clipboard';
 import { byId, el } from './dom';
 import { paint } from './paint';
@@ -34,10 +36,14 @@ import { count } from './visits';
 
 /** From the last ball falling to the result, long enough to watch the scale settle. */
 const LAST_LOOK_MS = 3200;
+/** A super rare name takes this much longer to play out. */
+const SUPER_RARE_MS = 2200;
+/** Names on the answers page for each sport, before it only says how many more there are. */
+const MOST_LISTED = 120;
 /** Lets the search close before the ball falls. */
 const DROP_MS = 350;
 
-const NAMES = new Set(ATHLETES.map((a) => a.name));
+const NAMES = new Set(PLAYERS.map((a) => a.name));
 
 /** The surname, unless that is somebody else's whole name: "C. Ronaldo". */
 function shortName(name: string): string {
@@ -97,7 +103,11 @@ class Game {
       onTyped();
       if (sport) this.play.querySelector<HTMLElement>(`[data-sport="${sport}"]`)?.focus({ preventScroll: true });
     });
-    scale.onLand = (sport) => this.landed(sport);
+    scale.onLand = (sport, points) => {
+      this.landed(sport);
+      // Phones that can, thump.
+      if (points >= SUPER_RARE) navigator.vibrate?.([70, 40, 160]);
+    };
     byId('answers-close').style.backgroundImage = `url(${paint('dab_paper')})`;
     byId('answers-close').addEventListener('click', () => this.closeAnswers());
     byId('answers').addEventListener('keydown', (e) => {
@@ -177,7 +187,7 @@ class Game {
       const name = shortName(athlete.name);
       if (!answer) return el('span', { className: 'wrong', text: name });
       const points = el('b', { text: String(answer.points) });
-      return el('span', {}, sport === 'nba' ? [points, name] : [name, points]);
+      return el('span', { className: answer.points >= SUPER_RARE ? 'rarest' : '' }, sport === 'nba' ? [points, name] : [name, points]);
     }));
   }
 
@@ -199,13 +209,13 @@ class Game {
     return el('div', { className: 'foot', attrs: { role: 'img', 'aria-label': `${made.length} of ${PICKS} names used` } }, dots);
   }
 
-  private name(sport: SportId, athlete: Athlete): void {
+  private name(sport: SportId, athlete: Player): void {
     const next = pick(this.run, sport, athlete);
     if (!next) return;
     this.run = next;
     if (!this.practice) saveRun(next);
     const points = next.picks[next.picks.length - 1]?.answer?.points ?? 0;
-    byId('said').textContent = points ? `${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
+    byId('said').textContent = points ? `${points >= SUPER_RARE ? 'Ball knowledge! ' : ''}${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
     this.render();
     window.setTimeout(() => {
       if (this.run.day === next.day) this.scale.drop(sport, points);
@@ -218,7 +228,7 @@ class Game {
       const score = scoreOf(next);
       countUp(this.play.querySelector('.score strong') as HTMLElement, 0, score.total, 900);
       byId('said').textContent = `${score.total} points. ${verdictOf(score).title}. ${verdictOf(score).line}`;
-    }, LAST_LOOK_MS);
+    }, LAST_LOOK_MS + (points >= SUPER_RARE ? SUPER_RARE_MS : 0));
   }
 
   private landed(sport: SportId): void {
@@ -304,14 +314,18 @@ class Game {
   private openAnswers(): void {
     const mine = new Set(this.run.picks.map((p) => p.athlete.id));
     byId('lists').replaceChildren(...SIDES.map((sport) => {
+      const all = answersTo(this.question(sport));
+      // A thousand Arsenal players is not a page anyone reads. Yours are always on it.
+      const shown = all.length <= MOST_LISTED ? all : all.filter((a, i) => i < MOST_LISTED || mine.has(a.athlete.id));
       const list = el('section', {}, [
         el('h3', { text: this.question(sport).short }),
-        el('ul', {}, answersTo(this.question(sport)).map(({ athlete, points }) =>
+        el('ul', {}, shown.map(({ athlete, points }) =>
           el('li', { className: mine.has(athlete.id) ? 'mine' : '' }, [
             el('span', { text: athlete.name }),
             el('b', { text: String(points) }),
           ]),
         )),
+        ...(shown.length < all.length ? [el('p', { text: `And ${(all.length - shown.length).toLocaleString('en-US')} more, worth ${all[MOST_LISTED]?.points} or over` })] : []),
       ]);
       list.style.setProperty('--colour', COLOUR[sport]);
       return list;

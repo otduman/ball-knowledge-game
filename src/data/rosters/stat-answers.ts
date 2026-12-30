@@ -3,8 +3,8 @@ import { parseRoster } from '../parse';
 /**
  * Everyone who answers a daily stat question and was not on the roster already:
  * mostly winners from before the television era. Kept apart from the main lists
- * because `scripts/build-stats.ts` decides who belongs here. When it reports a
- * missing name, add the row here and the article to scripts/people.json.
+ * they came later. New answers need no row here: `scripts/build-stats.ts` puts
+ * them in players.json by itself.
  */
 export const FOOTBALL_ANSWERS = parseRoster(
   'football',

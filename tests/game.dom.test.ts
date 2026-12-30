@@ -6,6 +6,7 @@ import type { SportId } from '../src/data/types';
 import { EPOCH_UTC } from '../src/engine/calendar';
 import { answersTo, scoreOf, loadRun, themeFor } from '../src/engine/daily';
 import { start } from '../src/ui/game';
+import { SUPER_RARE } from '../src/engine/scoring';
 import type { Weighing } from '../src/ui/scale';
 
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
@@ -103,6 +104,22 @@ describe('the game on the page', () => {
     expect(scale.dropped).toEqual([['football', 0]]);
     expect(text('.side.football .wrong')).toBe('Buffon');
     expect(text('.side.football .total')).toBe('0');
+  });
+
+  it('makes a scene of a super rare name, keeps it gold, and gives it time to finish', () => {
+    const rarest = answersTo(themeFor(1).football).at(-1);
+    expect(rarest?.points).toBeGreaterThanOrEqual(SUPER_RARE);
+    for (const i of [0, 1]) name('football', answer('football', i));
+    for (const i of [0, 1]) name('nba', answer('nba', i));
+    expect(document.querySelectorAll('.rarest')).toHaveLength(0);
+    name('football', rarest?.athlete.name ?? '');
+    expect(text('#said')).toContain('Ball knowledge!');
+    expect(document.querySelectorAll('.rarest')).toHaveLength(1);
+    vi.advanceTimersByTime(3300);
+    expect($('.score')).toBeNull();
+    vi.advanceTimersByTime(2200);
+    expect($('.score')).not.toBeNull();
+    expect(document.querySelectorAll('.rarest')).toHaveLength(1);
   });
 
   it('only offers players of the sport being answered', () => {

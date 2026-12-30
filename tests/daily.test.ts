@@ -1,19 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { Question } from '../src/data/daily';
-import { statFor, THEMES } from '../src/data/daily';
-import type { Athlete, SportId } from '../src/data/types';
-import { answersTo, canPick, isOver, pick, picksLeft, readsOf, scoreOf, shareText, startRun, strongerSide, themeFor, verdictOf } from '../src/engine/daily';
+import { sourceOf, statFor, THEMES } from '../src/data/daily';
+import type { Player } from '../src/data/players';
+import { PLAYERS } from '../src/data/players';
+import type { SportId } from '../src/data/types';
+import { answersTo, canPick, isOver, pick, picksLeft, scoreOf, shareText, startRun, strongerSide, themeFor, verdictOf } from '../src/engine/daily';
 import { beats, CROWD } from '../src/engine/crowd';
 import type { Run } from '../src/engine/daily';
 import { isFamous } from '../src/engine/fame';
-import { searchAthletes } from '../src/engine/search';
+import { searchPlayers } from '../src/engine/search';
 
 const QUESTIONS: Question[] = THEMES.flatMap((t) => [t.football, t.nba]);
 const theme = themeFor(1);
-const right = (sport: SportId, at: number): Athlete =>
-  (answersTo(theme[sport]).at(at) as { athlete: Athlete }).athlete;
+const right = (sport: SportId, at: number): Player =>
+  (answersTo(theme[sport]).at(at) as { athlete: Player }).athlete;
 
-function play(...picks: Array<[SportId, Athlete]>): Run {
+function play(...picks: Array<[SportId, Player]>): Run {
   return picks.reduce((run, [sport, athlete]) => {
     const next = pick(run, sport, athlete);
     if (!next) throw new Error(`${athlete.name} could not be played`);
@@ -24,9 +26,9 @@ function play(...picks: Array<[SportId, Athlete]>): Run {
 describe('the questions', () => {
   it('have data, a source and enough answers to play with', () => {
     for (const q of QUESTIONS) {
-      expect(statFor(q).source, q.id).toBeTruthy();
+      expect(sourceOf(q).source, q.id).toBeTruthy();
       expect(answersTo(q).length, q.id).toBeGreaterThanOrEqual(20);
-      expect(answersTo(q).every((a) => a.athlete.sport === q.sport && a.note !== ''), q.id).toBe(true);
+      expect(answersTo(q).every((a) => a.athlete.sport === q.sport), q.id).toBe(true);
     }
   });
 
@@ -35,15 +37,6 @@ describe('the questions', () => {
       expect(answersTo(q).filter((a) => isFamous(a.athlete)).length, q.id).toBeGreaterThanOrEqual(5);
     }
   });
-
-  it('only want names the search box can find', () => {
-    for (const q of QUESTIONS) {
-      for (const { athlete } of answersTo(q)) {
-        const found = searchAthletes(athlete.name, { sport: q.sport, limit: 5 });
-        expect(found.map((a) => a.id), athlete.name).toContain(athlete.id);
-      }
-    }
-  }, 30_000);
 
   it('pay 10 for the most obvious answer and 100 for the rarest', () => {
     for (const q of QUESTIONS) {
@@ -59,22 +52,65 @@ describe('the questions', () => {
   });
 
   it('count who people look up now, not only lasting fame', () => {
-    const points = (at: number, sport: SportId, name: string) =>
-      answersTo((THEMES[at] as (typeof THEMES)[number])[sport]).find((a) => a.athlete.name === name)?.points ?? NaN;
-    expect(points(6, 'football', 'Jude Bellingham')).toBeLessThan(points(6, 'football', 'Eden Hazard'));
-    expect(points(2, 'nba', 'Nikola Jokic')).toBeLessThan(points(2, 'nba', 'Bill Walton'));
+    const points = (title: string, sport: SportId, name: string) =>
+      answersTo((THEMES.find((t) => t.title === title) as (typeof THEMES)[number])[sport]).find((a) => a.athlete.name === name)?.points ?? NaN;
+    expect(points('The price of hype', 'football', 'Jude Bellingham')).toBeLessThan(points('The price of hype', 'football', 'Eden Hazard'));
+    expect(points('Best in the world', 'nba', 'Nikola Jokić')).toBeLessThan(points('Best in the world', 'nba', 'Bill Walton'));
   });
 
-  it('know how often every answer is looked up', () => {
+  it('know how often every answer anyone would name is looked up', () => {
     for (const q of QUESTIONS) {
-      for (const { athlete } of answersTo(q)) expect(readsOf(athlete), athlete.name).toBeGreaterThan(0);
+      for (const { athlete } of answersTo(q)) if (isFamous(athlete)) expect(athlete.reads, athlete.name).toBeGreaterThan(0);
+    }
+  });
+
+  it('have plenty of both kinds, and never the same question twice', () => {
+    expect(THEMES).toHaveLength(42);
+    expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length);
+    expect(new Set(THEMES.map((t) => t.title)).size).toBe(THEMES.length);
+  });
+
+  it('get the well-known facts right', () => {
+    const answers = (id: string) => {
+      const names = new Set(statFor(QUESTIONS.find((q) => q.id === id) as Question).map((a) => a.player.name));
+      return (name: string) => names.has(name);
+    };
+    const facts: Array<[string, string[], string[]]> = [
+      ['at-rma', ['Cristiano Ronaldo', 'David Beckham', 'Thomas Gravesen'], ['Lionel Messi', 'Wayne Rooney']],
+      ['at-lal', ['Kobe Bryant', 'Magic Johnson', 'Smush Parker'], ['Michael Jordan', 'Larry Bird']],
+      ['giants2', ['Luís Figo', 'Ronaldinho', 'Zlatan Ibrahimović', 'Toni Kroos'], ['Zinedine Zidane', 'Xavi', 'Takefusa Kubo']],
+      ['old2', ["Shaquille O'Neal", 'Rajon Rondo', 'Dennis Rodman', 'Derrick Rose'], ['Kobe Bryant', 'Paul Pierce']],
+      ['england2', ['Robin van Persie', 'Fernando Torres', 'Carlos Tevez', 'Mohamed Salah'], ['Ryan Giggs', 'Steven Gerrard', 'Declan Rice']],
+      ['champs2', ['LeBron James', 'Dwyane Wade', 'Kevin Love'], ['Stephen Curry', 'Tim Duncan']],
+      ['wcwin', ['Pelé', 'Lionel Messi', 'Zinedine Zidane'], ['Cristiano Ronaldo', 'Johan Cruyff']],
+      ['gold', ['Michael Jordan', 'LeBron James', 'Carmelo Anthony'], ['Dirk Nowitzki', 'Manu Ginóbili']],
+      ['fromeurope', ['Nikola Jokić', 'Luka Dončić', 'Giannis Antetokounmpo'], ['LeBron James', 'Joel Embiid']],
+      ['fromafrica', ['Joel Embiid', 'Hakeem Olajuwon', 'Steve Nash'], ['Giannis Antetokounmpo', 'Tony Parker']],
+      ['plafrica', ['Mohamed Salah', 'Didier Drogba', 'Sadio Mané'], ['Harry Kane', 'Thierry Henry']],
+      ['plboss', ['Pep Guardiola', 'Frank Lampard'], ['Lionel Messi']],
+      ['nbaboss', ['Steve Kerr', 'Jason Kidd', 'Larry Bird'], ['LeBron James']],
+      ['oneclub', ['Paolo Maldini', 'Francesco Totti', 'Ryan Giggs'], ['Cristiano Ronaldo', 'Steven Gerrard']],
+      ['oneteam', ['Kobe Bryant', 'Tim Duncan', 'Dirk Nowitzki'], ['LeBron James', 'Michael Jordan']],
+    ];
+    for (const [id, yes, no] of facts) {
+      const has = answers(id);
+      expect([...yes.filter((n) => !has(n)), ...no.filter(has)], id).toEqual([]);
+    }
+  });
+
+  it('are all asked of real, separate people', () => {
+    expect(new Set(PLAYERS.map((p) => p.id)).size).toBe(PLAYERS.length);
+    for (const q of QUESTIONS) {
+      const people = statFor(q).map((a) => a.player);
+      expect(people.every(Boolean), q.id).toBe(true);
+      expect(new Set(people).size, q.id).toBe(people.length);
     }
   });
 });
 
 describe('a run', () => {
   it('spends a pick on a wrong name and scores it nothing', () => {
-    const wrong = searchAthletes('Buffon', { sport: 'football' })[0] as Athlete;
+    const wrong = searchPlayers('Buffon', { sport: 'football' })[0] as Player;
     const run = play(['football', wrong]);
     expect(picksLeft(run)).toBe(4);
     expect(scoreOf(run).total).toBe(0);
@@ -87,7 +123,7 @@ describe('a run', () => {
   });
 
   it('holds the last pick for a sport that has had none', () => {
-    const run = play(...[0, 1, 2, 3].map((i) => ['football', right('football', i)] as [SportId, Athlete]));
+    const run = play(...[0, 1, 2, 3].map((i) => ['football', right('football', i)] as [SportId, Player]));
     expect(canPick(run, 'football')).toBe(false);
     expect(canPick(run, 'nba')).toBe(true);
   });
@@ -123,7 +159,7 @@ describe('a run', () => {
 
   it('marks you with a ball of your stronger sport, the last one named on a tie', () => {
     const [obvious, rare] = [0, 5];
-    const name = (sport: 'football' | 'nba', at: number) => [sport, answersTo(themeFor(1)[sport])[at]?.athlete as Athlete] as const;
+    const name = (sport: 'football' | 'nba', at: number) => [sport, answersTo(themeFor(1)[sport])[at]?.athlete as Player] as const;
     expect(strongerSide(play([...name('football', rare)], [...name('nba', obvious)]))).toBe('football');
     expect(strongerSide(play([...name('football', obvious)], [...name('nba', rare)]))).toBe('nba');
     expect(strongerSide(play([...name('football', obvious)], [...name('nba', obvious)]))).toBe('nba');

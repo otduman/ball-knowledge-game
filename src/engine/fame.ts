@@ -1,37 +1,35 @@
-import { ATHLETES } from '../data/rosters';
+import type { Player } from '../data/players';
+import { PLAYERS_OF } from '../data/players';
 import { SPORTS } from '../data/sports';
-import type { Athlete } from '../data/types';
 
 /**
- * How well known an athlete is, for comparing two of the same sport: the number
+ * How well known a player is, for comparing two of the same sport: the number
  * of Wikipedias that cover them, with every NBA All-Star ahead of everyone who
  * never was one. Language count alone puts Zaza Pachulia above most All-Stars,
  * because role players from abroad are covered at home.
  */
-export function fameOf(athlete: Athlete): number {
-  return (athlete.wikipediaLanguages ?? 0) + (athlete.honours?.includes('as') ? 1000 : 0);
+export function fameOf(player: Player): number {
+  return player.languages + (player.allStar ? 1000 : 0);
 }
 
 /** Household names per sport, ranked by how many Wikipedias cover them. */
 const TOP = 150;
 
 /**
- * Athletes a casual fan has heard of. Every question needs a few of these among
- * its answers, which the tests check.
- *
- * Language count alone flatters NBA role players from abroad — Zaza Pachulia
- * outranks most All-Stars — so an NBA player also has to have been an All-Star.
+ * Players a casual fan has heard of. Every question needs a few of these among
+ * its answers, which the tests check. An NBA player also has to have been an
+ * All-Star, for the reason above.
  */
 const FAMOUS: ReadonlySet<string> = new Set(
   SPORTS.flatMap((sport) =>
-    ATHLETES.filter((a) => a.sport === sport.id)
-      .sort((a, b) => (b.wikipediaLanguages ?? 0) - (a.wikipediaLanguages ?? 0) || a.id.localeCompare(b.id))
+    [...PLAYERS_OF[sport.id]]
+      .sort((a, b) => b.languages - a.languages || a.id.localeCompare(b.id))
       .slice(0, TOP)
-      .filter((a) => sport.id !== 'nba' || a.honours?.includes('as'))
-      .map((a) => a.id),
+      .filter((p) => sport.id !== 'nba' || p.allStar)
+      .map((p) => p.id),
   ),
 );
 
-export function isFamous(athlete: Athlete): boolean {
-  return FAMOUS.has(athlete.id);
+export function isFamous(player: Player): boolean {
+  return FAMOUS.has(player.id);
 }

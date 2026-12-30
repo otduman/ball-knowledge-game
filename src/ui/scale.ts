@@ -1,7 +1,8 @@
 import type { SportId } from '../data/types';
 import { SIDES } from '../engine/daily';
-import { LEAST_POINTS } from '../engine/scoring';
+import { SUPER_RARE, LEAST_POINTS } from '../engine/scoring';
 import geo from '../paint/geo.json';
+import { SuperRare } from './superrare';
 import { Hill } from './hill';
 import type { Layout } from './layout';
 import { loadPaint } from './paint';
@@ -98,6 +99,7 @@ export class Scale implements Weighing {
   private labels: Label[] = [];
 
   private readonly hill = new Hill();
+  private readonly fanfare = new SuperRare((paint) => this.image(`swipe_${paint}`));
 
   private last = 0;
   private sinceRepaint = 0;
@@ -112,7 +114,7 @@ export class Scale implements Weighing {
   /** Loads what this layout needs, then draws it. Safe to call on every resize. */
   async show(page: Layout): Promise<void> {
     const shape = page.width / page.height > 0.8 ? 'wide' : 'tall';
-    const names = [...PIECES, ...SIDES.map((s) => `bg_${s}_${shape}`), `mask_${shape}`];
+    const names = [...PIECES, 'swipe_gold', ...SIDES.map((s) => `swipe_${s}`), ...SIDES.map((s) => `bg_${s}_${shape}`), `mask_${shape}`];
     await Promise.all(names.filter((n) => !this.art.has(n)).map(async (n) => this.art.set(n, await loadPaint(n))));
     const first = this.page === null;
     this.page = page;
@@ -145,6 +147,7 @@ export class Scale implements Weighing {
       gone: false,
       alpha: 1,
     });
+    if (points >= SUPER_RARE) this.fanfare.begin();
     if (this.still.matches) this.settle();
   }
 
@@ -171,6 +174,7 @@ export class Scale implements Weighing {
     for (let i = 0; i < 1200; i++) this.step(0.006);
     this.specks = [];
     this.labels = [];
+    this.fanfare.clear();
     if (this.page) this.draw();
   }
 
@@ -186,7 +190,9 @@ export class Scale implements Weighing {
       if (this.still.matches) return;
       const dt = Math.min(0.04, (now - this.last) / 1000);
       this.last = now;
-      for (let i = 0; i < 4; i++) this.step(dt / 4);
+      if (this.fanfare.playing) this.burn(dt);
+      const pace = this.fanfare.playing ? this.fanfare.pace(this.falling()?.ball.at[2] ?? 0) : 1;
+      for (let i = 0; i < 4; i++) this.step((dt / 4) * pace);
       const moving =
         Math.abs(this.tiltSpeed) > 0.02 ||
         SIDES.some((s) => this.bowls[s].balls.some((b) => !b.landed || (b.gone && b.alpha > 0)));
@@ -203,6 +209,25 @@ export class Scale implements Weighing {
       this.last = now;
       frame(now);
     });
+  }
+
+  /** The super rare ball on its way down, if there is one. */
+  private falling(): { sport: SportId; ball: Ball } | undefined {
+    for (const sport of SIDES) {
+      const ball = this.bowls[sport].balls.find((b) => !b.landed && b.points >= SUPER_RARE);
+      if (ball) return { sport, ball };
+    }
+    return undefined;
+  }
+
+  private burn(dt: number): void {
+    this.fanfare.step(dt);
+    const down = this.falling();
+    if (!down || !this.page) return;
+    const { size } = this.page;
+    const [x, y] = this.bowlAt(down.sport);
+    const { at, radius } = down.ball;
+    this.fanfare.trail(x + at[0] * geo.k * size, y - at[2] * geo.kz * size - at[1] * geo.ky * size, radius * geo.k * size, size / PHONE_SIZE);
   }
 
   private step(dt: number): void {
@@ -305,6 +330,14 @@ export class Scale implements Weighing {
 
     const k = this.page.size / PHONE_SIZE;
     const [x, y] = this.bowlAt(sport);
+    if (ball.points >= SUPER_RARE) {
+      const { width, height } = this.page;
+      this.fanfare.hit(x, y + 40 * k, ball.points, Math.hypot(width, height) * 0.62, k, sport, COLOUR[sport]);
+      this.tiltSpeed += sign(sport) * 1.1;
+      // Everything else on the scale jumps.
+      for (const s of SIDES) for (const b of this.bowls[s].balls) if (b !== ball && b.landed && !b.gone) b.speed[2] += 1.6 + Math.random();
+      return;
+    }
     this.labels.push({
       x: clamp(x, 74 * k, this.page.width - 74 * k),
       y: y + 40 * k,
@@ -363,7 +396,9 @@ export class Scale implements Weighing {
     const { ctx } = this;
     const density = this.canvas.width / (this.page as Layout).width;
     ctx.setTransform(density, 0, 0, density, 0, 0);
+    this.fanfare.shake(ctx, (this.page as Layout).width, (this.page as Layout).height);
     this.ground(density);
+    this.fanfare.drawBehind(ctx, (this.page as Layout).width, (this.page as Layout).height);
 
     const { arrived } = this.hill;
     if (arrived > 0) {
@@ -374,6 +409,9 @@ export class Scale implements Weighing {
     }
     if (arrived < 1) this.drawScale(1 - arrived);
     this.drawSplash();
+    const { width, height, size } = this.page as Layout;
+    const middle = (this.place(0, PIVOT_Y)[1] + this.bowlAt('football')[1]) / 2;
+    this.fanfare.drawFront(ctx, width, height, middle, 88 * Math.min(2, Math.sqrt(size / PHONE_SIZE) * 1.1));
   }
 
   private drawScale(alpha: number): void {
@@ -494,6 +532,13 @@ export class Scale implements Weighing {
       ctx.fillStyle = shadow;
       ctx.fillRect(x - r * 1.3, y - r * 0.6, r * 2.6, r * 2.7);
       ctx.restore();
+    }
+    if (ball.points >= SUPER_RARE && !ball.gone) {
+      const glow = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * (ball.landed ? 1.45 : 2.4));
+      glow.addColorStop(0, '#ffd977e6');
+      glow.addColorStop(1, '#f0c76600');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - r * 2.5, y - r * 2.5, r * 5, r * 5);
     }
     const name = `ball_${sport}${ball.look}`;
     const [, , w, h] = BOXES[name] as [number, number, number, number];
