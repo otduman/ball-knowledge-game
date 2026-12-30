@@ -96,6 +96,9 @@ const piecesFor = (sides: Sides) => [
   ...['beam', ...sides.flatMap((s) => [`pan_${s}`, `panF_${s}`, `ball_${s}0`, `ball_${s}1`, `ball_${s}2`])].flatMap((name) => [0, 1, 2].map((i) => `${name}_${i}`)),
 ];
 
+/** The painting of each piece that is there from the start, and one ball for all three. */
+const FIRST_PAINTING = /^(stand|beam|panF?_[a-z0-9]+|ball_(football|nba|f1|ufc)0)_0$/;
+
 /** The ground behind each side. The right-hand ones are paintings of their own, so that nothing is mirrored. */
 const grounds = ([left, right]: Sides, shape: string) => [`bg_${left}_${shape}`, `bg_${right}_${shape}_right`] as const;
 
@@ -120,6 +123,8 @@ export class Scale implements Weighing {
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   private page: Layout | null = null;
+  /** Whether to fetch every painting of every piece, or only what is needed to begin. */
+  private whole = false;
   private shape: 'tall' | 'wide' = 'tall';
   private sides: Sides = FIRST_SIDES;
   private bowls = emptyBowls();
@@ -147,15 +152,27 @@ export class Scale implements Weighing {
     this.wallCtx = this.wall.getContext('2d') as CanvasRenderingContext2D;
   }
 
+  /** What it takes to draw a scale. The other paintings of each piece can come later. */
   private async load(sides: Sides, shape: string): Promise<void> {
-    const names = [...piecesFor(sides), ...grounds(sides, shape), `mask_${shape}`];
+    await this.fetch([...grounds(sides, shape), `mask_${shape}`, ...piecesFor(sides).filter((name) => FIRST_PAINTING.test(name))]);
+  }
+
+  private async fetch(names: readonly string[]): Promise<void> {
     await Promise.all(names.filter((n) => !this.art.has(n)).map(async (n) => this.art.set(n, await loadPaint(n))));
+  }
+
+  /** Now there is time for the paintings that take turns. Until each is here, the first one stands in for it. */
+  loadRest(): void {
+    this.whole = true;
+    // One that never comes is only missed as movement.
+    this.fetch(piecesFor(this.sides)).catch(() => {});
   }
 
   async use(sides: Sides): Promise<void> {
     // The old pair stays up until the new paintings are here.
     if (this.page) await this.load(sides, this.shape);
     this.sides = sides;
+    if (this.whole) this.loadRest();
     this.wallSlide = null;
     this.bowls = emptyBowls();
     this.wake();
@@ -475,7 +492,8 @@ export class Scale implements Weighing {
   /* ---- drawing ---- */
 
   private image(name: string): HTMLImageElement {
-    return this.art.get(name) as HTMLImageElement;
+    const first = name.replace(/_\d$/, '_0');
+    return (this.art.get(name) ?? this.art.get(first) ?? this.art.get(first.replace(/\d_0$/, '0_0'))) as HTMLImageElement;
   }
 
   /** A point of the painting, on the page. */

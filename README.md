@@ -232,6 +232,12 @@ questions, laptops get it full height with a sport down each side.
 beam is a spring, the bowls swing from it, and the balls roll in them. The pictures are
 made by the scripts in [art/](art/README.md).
 
+The page paints before the players have arrived, as they are the biggest download.
+[src/main.ts](src/main.ts) fetches the game as a separate file, and until it is here
+only [src/engine/place.ts](src/engine/place.ts) says which two sports to paint, so
+nothing main.ts imports directly may import the players. The scale starts with one painting of each piece;
+the ones that make it flicker come once the game can be played.
+
 With reduced motion switched on, balls land and the scale settles at once.
 
 ## Layout of the code

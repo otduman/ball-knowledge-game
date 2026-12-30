@@ -12,13 +12,13 @@ import {
   answersTo,
   canPick,
   chooseSides,
-  chosenSides,
   daysPlayed,
   forgetPlace,
   isNobody,
   isOver,
   keepPlace,
   keptPlace,
+  knownSides,
   lighterSide,
   loadRun,
   nextExtra,
@@ -628,6 +628,8 @@ class Game {
   }
 }
 
+export { prepareSearch } from '../engine/search';
+
 export interface StartOptions {
   now?: Date;
   /** `?try=3` plays a theme for practice: nothing is saved or counted. `?try=3&sports=f1+ufc` picks the sports. */
@@ -638,13 +640,8 @@ export interface StartOptions {
 
 /** The two sports to open with. Not `sure` for somebody new, who is asked first. */
 export function openingSides(query = window.location.search, now = new Date()): { sides: Sides; sure: boolean } {
-  const kept = keptPlace(query, dayNumber(now));
-  if (kept) return { sides: kept.sides, sure: true };
-  const challenge = challengeIn(query, dayNumber(now));
-  if (challenge) return { sides: challenge.sides, sure: true };
-  // A plus in an address is a space.
-  const asked = sidesOf((new URLSearchParams(query).get('sports') ?? '').split(/[ +]/));
-  const sides = asked ?? chosenSides();
+  const today = dayNumber(now);
+  const sides = keptPlace(query, today)?.sides ?? challengeIn(query, today)?.sides ?? knownSides(query, today);
   return { sides: sides ?? FIRST_SIDES, sure: sides !== null || daysPlayed(FIRST_SIDES).length > 0 };
 }
 

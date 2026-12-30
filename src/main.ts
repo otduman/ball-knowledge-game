@@ -1,5 +1,6 @@
-import { prepareSearch } from './engine/search';
-import { openingSides, start } from './ui/game';
+import { FIRST_SIDES } from './data/sports';
+import { dayNumber } from './engine/calendar';
+import { knownSides, looksLikeChallenge } from './engine/place';
 import { layoutFor } from './ui/layout';
 import { byId } from './ui/dom';
 import { loadPicker } from './ui/paint';
@@ -27,15 +28,32 @@ async function fit(): Promise<void> {
   await scale.show(page);
 }
 
+/** Every sport's players are in here, which makes it the slowest thing to arrive. */
+const game = import('./ui/game');
+// If it fails, that is said further down.
+game.catch(() => {});
+
 async function open(): Promise<void> {
+  const font = document.fonts.load("40px 'League Gothic'").catch(() => {});
+  const query = window.location.search;
+  // Paint while the players are on their way. Only a friend's link needs them to say which sports.
+  if (!looksLikeChallenge(query)) {
+    const sides = knownSides(query, dayNumber(new Date()));
+    // Somebody new sees all four sports first, so none of them may come late.
+    const picker = sides ? undefined : loadPicker().catch(() => {});
+    await scale.use(sides ?? FIRST_SIDES);
+    await fit();
+    byId('wait').classList.add('painted');
+    await picker;
+  }
+  const { openingSides, prepareSearch, start } = await game;
   const { sides, sure } = openingSides();
   await scale.use(sides);
-  // Somebody new sees all four sports first, so none of them may come late.
-  const picker = sure ? undefined : loadPicker().catch(() => {});
-  await Promise.all([fit(), picker, document.fonts.load("40px 'League Gothic'").catch(() => {})]);
+  await Promise.all([fit(), font, sure ? undefined : loadPicker().catch(() => {})]);
   await start(scale, { onTyped: () => void fit() });
   window.addEventListener('resize', () => void fit());
   byId('wait').remove();
+  scale.loadRest();
   // By the time a plus is pressed, the names are ready.
   window.setTimeout(prepareSearch, 300);
   window.setTimeout(() => void loadPicker().catch(() => {}), 1500);

@@ -1,6 +1,6 @@
 import type { SportId } from '../data/types';
 import { CROWD } from '../engine/crowd';
-import { LEVELS } from '../engine/daily';
+import { LEVELS } from '../engine/levels';
 import type { HillBox } from './layout';
 
 /** The hill runs from no points to this. The few scores beyond it stand at its end. */

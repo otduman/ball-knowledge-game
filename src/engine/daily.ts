@@ -8,7 +8,11 @@ import type { SportId } from '../data/types';
 import { beats } from './crowd';
 import { fameOf } from './fame';
 import { countHigher, rarityScores, tierOf } from './scoring';
+import { LEVELS } from './levels';
 import { storage } from './storage';
+
+export { LEVELS };
+export * from './place';
 
 /** Picks for the whole run, spread over both sports however the player likes. */
 export const PICKS = 5;
@@ -138,19 +142,6 @@ export function lighterSide([left, right]: readonly [number, number]): 0 | 1 | u
   return left < right ? 0 : 1;
 }
 
-/**
- * What a score is called, one level per hundred points. A score out of 100 read
- * like a failed exam: five rare names are nearly out of reach, so a good run
- * came out at 40.
- */
-export const LEVELS = [
-  { from: 0, title: 'Bench' },
-  { from: 100, title: 'Starter' },
-  { from: 200, title: 'All-Star' },
-  { from: 300, title: 'MVP' },
-  { from: 400, title: 'GOAT' },
-] as const;
-
 export interface Verdict {
   /** The level reached. */
   title: string;
@@ -249,86 +240,4 @@ export function nextExtra(today: number, sides: Sides): number | null {
     if (!isOver(loadRun(day, sides, true))) return day;
   }
   return null;
-}
-
-const SIDES_KEY = 'bk:sides:v1';
-
-/** The two sports last played, for next time. Null until some have been chosen. */
-export function chosenSides(): Sides | null {
-  try {
-    return sidesOf((storage()?.getItem(SIDES_KEY) ?? '').split('+'));
-  } catch {
-    return null;
-  }
-}
-
-export function chooseSides(sides: Sides): void {
-  try {
-    storage()?.setItem(SIDES_KEY, sides.join('+'));
-  } catch {
-    // They will be asked again, that is all.
-  }
-}
-
-const PLACE_KEY = 'bk:place:v1';
-
-/** The game open in this tab, so that reading another page or reloading does not lose it. */
-export interface Place {
-  /** The day it was then. The next day starts afresh. */
-  today: number;
-  day: number;
-  sides: Sides;
-  /** What followed the address, which is where a friend's challenge is. */
-  query: string;
-}
-
-export function keepPlace(place: Place): void {
-  try {
-    window.sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
-  } catch {
-    // They come back to today's game instead.
-  }
-}
-
-export function forgetPlace(): void {
-  try {
-    window.sessionStorage.removeItem(PLACE_KEY);
-  } catch {
-    // Then there was none.
-  }
-}
-
-const AWAY_KEY = 'bk:away:v1';
-
-/** Called when they leave a game to read another page. */
-export function stepAway(): void {
-  try {
-    window.sessionStorage.setItem(AWAY_KEY, '1');
-  } catch {
-    // They come back to the first screen instead.
-  }
-}
-
-/** Whether they are back from another page, and should go straight on. True once. */
-export function steppedBack(): boolean {
-  try {
-    const away = window.sessionStorage.getItem(AWAY_KEY) !== null;
-    window.sessionStorage.removeItem(AWAY_KEY);
-    return away;
-  } catch {
-    return false;
-  }
-}
-
-/** Null on another day, or when the address asks for something else. */
-export function keptPlace(query: string, today: number): Place | null {
-  try {
-    const place = JSON.parse(window.sessionStorage.getItem(PLACE_KEY) ?? 'null') as Partial<Place> | null;
-    const sides = sidesOf(Array.isArray(place?.sides) ? place.sides : []);
-    if (!place || !sides || place.today !== today || typeof place.query !== 'string') return null;
-    if (!Number.isInteger(place.day) || (place.day as number) < 1 || (place.day as number) > today) return null;
-    return query && query !== place.query ? null : { today, day: place.day as number, sides, query: place.query };
-  } catch {
-    return null;
-  }
 }
