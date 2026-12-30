@@ -1,3 +1,5 @@
+@import './fonts.css';
+
 /* The page is laid out in its own units and scaled to the window by main.ts, so
    sizes here are relative to a 390-wide phone or a 760-high laptop. */
 :root {
@@ -171,6 +173,11 @@ header { padding: 14px 24px 0; }
 #invite-sports img { width: 104px; height: 104px; object-fit: contain; filter: drop-shadow(0 8px 14px #000a); }
 #invite-play { margin-top: 20px; }
 
+.about { padding: 8px; color: #efe6cfcc; font-size: 15px; text-underline-offset: 3px; text-decoration-color: #efe6cf77; }
+.about:focus-visible { outline: 2px solid var(--paper); }
+#sports .about, #invite .about { position: absolute; bottom: 10px; }
+#answers .about { display: block; width: max-content; margin: 26px auto 0; }
+
 /* ---- naming a player ---- */
 #typing {
   position: absolute;
@@ -294,6 +301,7 @@ header { padding: 14px 24px 0; }
 .wide #change { left: 0; right: auto; top: calc(100% + 14px); padding: 4px 0; font-size: 21px; }
 .wide #streak { left: 0; right: auto; top: calc(100% + 18px); gap: 14px; font-size: 21px; white-space: nowrap; }
 .wide #streak b { order: 0; font-size: 34px; rotate: -2.5deg; }
+.wide .about { font-size: 18px; }
 .wide #sports h2 { font-size: 92px; }
 .wide #sports p { font-size: 26px; }
 .wide #sport-list { grid-template-columns: repeat(4, 190px); margin-top: 40px; }
@@ -312,6 +320,7 @@ header { padding: 14px 24px 0; }
 .short #invite-sports span { font-size: 30px; }
 .short #invite-sports img { width: 80px; height: 80px; }
 .short #invite-play { margin-top: 8px; }
+.short #invite .about { right: 20px; }
 .short #sports h2 { font-size: 60px; }
 .short #sports p { font-size: 21px; }
 .short #sport-list { margin-top: 14px; }

@@ -226,8 +226,8 @@ describe('a run', () => {
 
   it('never names an answer when shared', () => {
     const run = play(['football', right('football', 3)], ['nba', right('nba', 3)]);
-    const text = shareText(run, 'https://example.com/');
+    const text = shareText(run, 'Can you beat my 100?');
     for (const p of run.picks) expect(text).not.toContain(p.athlete.name);
-    expect(text.split('\n').pop()).toBe('https://example.com/');
+    expect(text).toMatch(/^Can you beat my 100\?\n⚽ .  🏀 .\nBallium No. 1$/u);
   });
 });

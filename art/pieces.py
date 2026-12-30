@@ -45,18 +45,18 @@ def lump(at,half,colour,e=.55,turn=(0,0,0),n=56,shade=None):
     if shade: c=shade(p,c)
     M=np.array(Euler(turn).to_matrix()); return ((p*half)@M.T+at,grid_faces(2*n,n),c)
 def glove_mesh(main,dark,trim):
-    """An open-fingered glove, closed in a fist that comes at you."""
-    def seams(p,c):
-        for x in (-.5,0,.5): c[np.abs(p[:,0]-x)<.035]=rgb(dark)
-        return c
-    skin='#c98a62'; parts=[lump((0,.16,.06),(.74,.52,.56),main), lump((0,-.30,.30),(.80,.36,.33),main,.6,(.35,0,0),shade=seams), lump((0,.70,-.02),(.52,.36,.47),dark,.6), lump((0,.80,-.02),(.56,.14,.51),trim,.6)]
-    for x in (-.585,-.195,.195,.585):
-        parts+= [lump((x,-.47,-.06),(.185,.24,.21),main,.6), lump((x,-.42,-.33),(.17,.25,.20),skin,.75)]
-    parts+= [lump((-.50,-.42,-.42),(.30,.24,.20),main,.7,(0,.2,.35)), lump((-.08,-.62,-.47),(.30,.16,.155),skin,.8,(0,.12,.12)), lump((.14,-.70,-.45),(.09,.10,.10),'#e8c3a8',.8)]
-    return mesh_of([(p*.92,f,c) for p,f,c in parts],'glove',LEATHER)
+    """A raised fist in an open-fingered glove: bare fingers, the thumb across them, a strap at the wrist."""
+    skin='#e8ab80'; crease='#2a130c'
+    parts=[lump((0,.10,.16),(.70,.38,.60),crease,.6), lump((0,.20,.62),(.80,.42,.26),main,.6), lump((.06,.12,-.42),(.66,.44,.34),main,.65)]
+    for i,x in enumerate((-.57,-.19,.19,.57)):
+        top=(-.02,.05,.03,-.06)[i]
+        parts+=[lump((x,-.26,.70+top),(.180,.26,.17),main,.65), lump((x,-.42,.24+top*.6),(.165,.26,.40),skin,.62)]
+    parts+=[lump((-.70,-.16,-.22),(.20,.32,.38),main,.7,(0,.30,0)), lump((-.14,-.64,-.20),(.52,.20,.185),skin,.7,(0,-.42,.05)), lump((-.56,-.50,-.40),(.22,.26,.22),main,.7,(0,-.4,.2))]
+    parts+=[lump((.04,.12,-.80),(.56,.42,.16),trim,.55), lump((.04,.12,-1.02),(.52,.39,.14),dark,.55)]
+    return mesh_of([(p*.98+[0,0,.12],f,c) for p,f,c in parts],'glove',LEATHER)
 from mathutils import Euler
 TYRES=[tyre_mesh(c) for c in ('#f0262e','#ffc81e','#f4f4f2')]
-GLOVES=[glove_mesh('#3f74c9','#16264a','#f1ead8'),glove_mesh('#c8372f','#4a1512','#f1ead8'),glove_mesh('#3f74c9','#16264a','#f1ead8')]
+GLOVES=[glove_mesh(*c,'#f1ead8') for c in (('#2f6be0','#16264a'),('#d0322a','#4a1512'),('#2f6be0','#16264a'))]
 bpy.context.view_layer.update()
 RX,RY=S.render.resolution_x,S.render.resolution_y
 def px(v): q=w2c(S,co,Vector(v)); return [q.x*RX,(1-q.y)*RY]
@@ -81,10 +81,15 @@ for o in list(pano):
     elif (b.startswith('rod') or b.startswith('s')) and o.matrix_local.translation.y<-.05: front.append(o)
 gi=GREEN.node_tree.nodes['Principled BSDF'].inputs['Base Color']
 SP=dict(football=(FB,'#3fd0a6','#d8f0e0','#12805a',[(.3,.2,.1),(1.1,.5,.7),(.2,1,.4)]),nba=(BB,'#ff7a1e','#ffc27a','#c2540a',[(.35,.25,.5),(1,.5,.2),(.2,-.5,-.35)]),tennis=(TB,'#a06bff','#f3e6ff','#5a2fa8',[(.3,.4,.5),(1.2,.2,.9),(-.5,.8,.1)]),
- f1=(TYRES,'#ff4a3a','#ffe0c8','#a3141a',[(1.15,.45,.2),(1.05,-.5,.9),(1.35,.25,-.4)]),ufc=(GLOVES,'#6f9bff','#f0ecff','#2a3f8f',[(.12,.1,.35),(.2,-.1,-.4),(.45,.15,.15)]))
+ f1=(TYRES,'#ff4a3a','#ffe0c8','#a3141a',[(1.15,.45,.2),(1.05,-.5,.9),(1.35,.25,-.4)]),ufc=(GLOVES,'#6f9bff','#f0ecff','#2a3f8f',[(.05,.08,.22),(.05,-.14,-.26),(.0,.18,.06)]))
+# Rubber and skin need plain light to keep their own colours.
+PLAIN=dict(f1=('#e4e6ee','#fff0e2'),ufc=('#dfe6ff','#fff0e0'))
 for n,(me,c1,c2,en,rots) in SP.items():
     if only and n not in only: continue
-    light(c1,c2); gi.default_value=srgb(en); shot('pan_'+n,pano); shot('panF_'+n,front)
+    light(c1,c2); gi.default_value=srgb(en)
+    if opt.get('just')!='balls': shot('pan_'+n,pano); shot('panF_'+n,front)
+    if n in PLAIN: light(*PLAIN[n])
+    if n=='f1': gi.default_value=srgb('#4a4a50')   # a red bowl turns the rubber red
     for o in pano: o.visible_camera=False
     for i,rt in enumerate(rots):
         b=ball(me[i] if isinstance(me,list) else me,.44,rest(.44,0,0),rt,PL); allm.append(b); bpy.context.view_layer.update(); shot(f'ball_{n}{i}',[b]+pano); allm.remove(b); bpy.data.objects.remove(b)

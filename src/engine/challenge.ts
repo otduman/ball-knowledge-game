@@ -5,16 +5,17 @@ import type { Run, Verdict } from './daily';
 import { isOver, NOBODIES, pick, scoreOf, shareText, startRun, verdictOf } from './daily';
 
 /**
- * A challenge is a finished run inside a link: "?vs=364-" and a code for each of
- * the five names. Whoever opens it plays the same theme with the same two sports.
+ * A challenge is a finished run inside a link: "?364-" and four letters or digits for
+ * each of the five names. Whoever opens it plays the same theme with the same two sports.
  * Scores are worked out again from the names, so both are counted the same way.
  */
-const PARAM = 'vs';
-const CODE_LENGTH = 7;
+const CODE_LENGTH = 4;
+const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** The first links, sent on 30 December 2026, were "?vs=364-" and seven for each name. */
+const FIRST_LENGTH = 7;
 
-/** A short code for a player, so that the link does not give the names away to whoever reads it. */
-export function codeOf(id: string): string {
-  // cyrb53, a public domain hash.
+/** cyrb53, a public domain hash. */
+function hashOf(id: string): number {
   let a = 0xdeadbeef;
   let b = 0x41c6ce57;
   for (let i = 0; i < id.length; i++) {
@@ -24,22 +25,49 @@ export function codeOf(id: string): string {
   }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  const hash = 4294967296 * (2097151 & b) + (a >>> 0);
-  return (hash % 36 ** CODE_LENGTH).toString(36).padStart(CODE_LENGTH, '0');
+  return 4294967296 * (2097151 & b) + (a >>> 0);
 }
 
-let byCode: Map<string, Player> | undefined;
+export const firstCodeOf = (id: string) => (hashOf(id) % 36 ** FIRST_LENGTH).toString(36).padStart(FIRST_LENGTH, '0');
+
+function shortCode(id: string): string {
+  let left = hashOf(id);
+  let code = '';
+  while (code.length < CODE_LENGTH) {
+    code += DIGITS[left % DIGITS.length];
+    left = Math.floor(left / DIGITS.length);
+  }
+  return code;
+}
+
+let codes: { of: Map<string, string>; to: Map<string, Player>; first: Map<string, Player> } | undefined;
+
+/** A short code for every player, so that a link does not give the names away to whoever reads it. */
+function allCodes() {
+  if (codes) return codes;
+  codes = { of: new Map(), to: new Map(), first: new Map() };
+  for (const player of [...NOBODIES, ...PLAYERS]) {
+    // About twenty players in 25,000 would share a code, so the second of each two gets another.
+    let { id } = player;
+    while (codes.to.has(shortCode(id))) id += '+';
+    codes.to.set(shortCode(id), player);
+    codes.of.set(player.id, shortCode(id));
+    codes.first.set(firstCodeOf(player.id), player);
+  }
+  return codes;
+}
 
 export function challengeLink(run: Run, home: string): string {
-  return `${home}?${PARAM}=${run.day}-${run.picks.map((p) => codeOf(p.athlete.id)).join('')}`;
+  return `${home}?${run.day}-${run.picks.map((p) => allCodes().of.get(p.athlete.id)).join('')}`;
 }
 
 /** The run in an address. Null when there is none, or it is broken, unfinished or from a day still to come. */
 export function challengeIn(query: string, today: number): Run | null {
-  const [, day, codes] = /^(\d{1,6})-([0-9a-z]+)$/.exec(new URLSearchParams(query).get(PARAM) ?? '') ?? [];
-  if (!day || !codes || Number(day) < 1 || Number(day) > today) return null;
-  byCode ??= new Map([...PLAYERS, ...NOBODIES].map((p) => [codeOf(p.id), p]));
-  const named = (codes.match(new RegExp(`.{1,${CODE_LENGTH}}`, 'g')) ?? []).map((code) => byCode?.get(code));
+  // Apps add things of their own to a link, such as "&fbclid=…".
+  const [, first, day, letters] = /^\?(vs=)?(\d{1,6})-([0-9a-zA-Z]+)=?(?:&|$)/.exec(query) ?? [];
+  if (!day || !letters || Number(day) < 1 || Number(day) > today) return null;
+  const [length, players] = first ? [FIRST_LENGTH, allCodes().first] : [CODE_LENGTH, allCodes().to];
+  const named = (letters.match(new RegExp(`.{1,${length}}`, 'g')) ?? []).map((code) => players.get(code));
   const sides = sidesOf([...new Set(named.map((p) => p?.sport ?? ''))]);
   if (!sides) return null;
   let run: Run | null = startRun(Number(day), sides);
@@ -64,11 +92,10 @@ export function duelOf(mine: Run, theirs: Run): Verdict {
   };
 }
 
-/** What goes to a friend: a dare, or after their challenge, how it went. */
-export function challengeText(run: Run, home: string, rival: Run | null, days = 0): string {
-  const link = challengeLink(run, home);
-  if (!rival) return shareText(run, `Can you beat me?\n${link}`, { days });
-  const [me, them] = [scoreOf(run).total, scoreOf(rival).total];
-  const result = me === them ? `we drew at ${me}` : `I ${me > them ? 'won' : 'lost'} ${me} to ${them}`;
-  return shareText(run, `See how we compare:\n${link}`, { result, days });
+/** What goes to a friend with the link: a dare, or after their challenge, how it went. */
+export function challengeText(run: Run, rival: Run | null, days = 0): string {
+  const me = scoreOf(run).total;
+  if (!rival) return shareText(run, `Can you beat my ${me}?`, days);
+  const them = scoreOf(rival).total;
+  return shareText(run, me === them ? `We drew at ${me}!` : `I ${me > them ? 'won' : 'lost'} ${me} to ${them}!`, days);
 }

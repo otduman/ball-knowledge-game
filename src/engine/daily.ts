@@ -172,16 +172,13 @@ export function verdictOf(score: Score): Verdict {
 /** One for each step in rarity. */
 const TIER_MARKS = ['🟩', '🟦', '🟪', '🟨'];
 
-/** Never names an answer, so posting it cannot spoil the day. */
-export function shareText(run: Run, link: string, { result, days = 0 }: { result?: string; days?: number } = {}): string {
-  const score = scoreOf(run);
-  const marks = run.sides.map(
-    (sport, side) =>
-      `${sportById(sport).icon} ${score.weights[side]}${lighterSide(score.weights) === side ? ' ×2' : ''} ${picksIn(run, sport)
-        .map((p) => (p.answer ? TIER_MARKS[tierOf(p.answer.points)] : '⬜'))
-        .join('')}`,
-  );
-  return [`Ballium No. ${run.day}: ${result ?? `${score.total} points, ${verdictOf(score).title}`}${days > 1 ? ` 🔥${days}` : ''}`, ...marks, link].join('\n').trim();
+/** What to say about a run: a first line, then a square for each name. Never names an answer, so posting it cannot spoil the day. */
+export function shareText(run: Run, say: string, days = 0): string {
+  const marks = run.sides.map((sport) => {
+    const squares = picksIn(run, sport).map((p) => (p.answer ? TIER_MARKS[tierOf(p.answer.points)] : '⬜'));
+    return `${sportById(sport).icon} ${squares.join('')}`;
+  });
+  return [`${say}${days > 1 ? ` 🔥${days}` : ''}`, marks.join('  '), `Ballium No. ${run.day}`].join('\n');
 }
 
 /* ---- kept in the browser ---- */

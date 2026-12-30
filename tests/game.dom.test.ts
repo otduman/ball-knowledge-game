@@ -423,7 +423,7 @@ describe('a challenge from a friend', () => {
   });
 
   it('opens the day as usual when the link is broken', async () => {
-    for (const broken of ['?vs=', '?vs=1-abc', '?vs=99999-' + 'a'.repeat(35), query(friendsRun()).slice(0, -1), query(friendsRun(2))]) {
+    for (const broken of ['?vs=', '?vs=1-abc', '?1-abc', '?99999-' + 'a'.repeat(20), query(friendsRun()).slice(0, -1), query(friendsRun(2))]) {
       await mount(broken);
       expect($('#invite')?.hidden).toBe(true);
       expect(text('#title')).toBe(themeFor(1).title);

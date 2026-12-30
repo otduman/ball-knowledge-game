@@ -43,6 +43,11 @@ results link to wherever the game is opened.
 
 `public/preview.jpg` is the picture chat apps show beside a link.
 
+[about.html](about.html) is the about and privacy page. **It has to stay true:** change it, and its
+date, whenever the site starts to save, count or load something new. Advertising would also need
+a consent banner. [404.html](404.html) is shown at any wrong address. Nothing is loaded from other
+sites except the visit counter; the fonts are our own copies ([src/fonts.css](src/fonts.css)).
+
 Visits are counted by [GoatCounter](https://www.goatcounter.com), without cookies, at
 ballium.goatcounter.com ([src/ui/visits.ts](src/ui/visits.ts)). It counts pages opened, games
 finished, challenges opened, and visits by people who had finished an earlier day.

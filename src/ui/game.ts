@@ -6,7 +6,7 @@ import type { Sides } from '../data/sports';
 import { FIRST_SIDES, otherSides, sidesOf, sportById, SPORTS } from '../data/sports';
 import type { SportId } from '../data/types';
 import { bestStreak, dayNumber, streak, untilNext } from '../engine/calendar';
-import { challengeIn, challengeText, comparable, duelOf } from '../engine/challenge';
+import { challengeIn, challengeLink, challengeText, comparable, duelOf } from '../engine/challenge';
 import type { Run, Verdict } from '../engine/daily';
 import {
   answersTo,
@@ -380,15 +380,17 @@ class Game {
 
   /** The phone's own share sheet where there is one, or a copy to paste. */
   private async share(label: HTMLElement): Promise<void> {
-    const text = this.practice ? shareText(this.run, HOME()) : challengeText(this.run, HOME(), this.rival, this.late ? 0 : streak(daysPlayed(), this.day).days);
+    const text = this.practice ? shareText(this.run, `I got ${scoreOf(this.run).total}!`) : challengeText(this.run, this.rival, this.late ? 0 : streak(daysPlayed(), this.day).days);
+    const url = this.practice ? HOME() : challengeLink(this.run, HOME());
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       try {
-        return await navigator.share({ text });
+        // Apart from the text, the link can turn into its picture in chats that do that.
+        return await navigator.share({ text, url });
       } catch (error) {
         if ((error as Error).name === 'AbortError') return;
       }
     }
-    label.textContent = (await copyText(text)) ? 'Copied' : 'Could not copy';
+    label.textContent = (await copyText(`${text}\n${url}`)) ? 'Copied' : 'Could not copy';
     window.setTimeout(() => (label.textContent = this.shareWord), 1800);
   }
 

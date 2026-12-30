@@ -13,6 +13,8 @@ python paint.py f1 ufc                        # or only those sports
 
 Made with Blender 5.2 and Python 3.12 (numpy, opencv-python, Pillow).
 
+`python icon.py`, after the renders, paints the icon for browser tabs and home screens into `../public`.
+
 - `scale.py` is the 3D model and its lights; `pieces.py` loads it and renders the pieces.
 - Each moving piece is painted three times. The page swaps between them so the picture
   is never quite still.

@@ -1,0 +1,27 @@
+/* The plain pages around the game: about.html and 404.html. */
+@import './fonts.css';
+:root { color-scheme: dark; --paper: #efe6cf; --gold: #f7cf6b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0c0d; color: var(--paper); font: 500 19px/1.45 'Alegreya Sans', 'Segoe UI', sans-serif; font-variant-numeric: lining-nums; }
+main { max-width: 680px; margin: 0 auto; padding: 24px 24px 56px; }
+h1, h2 { margin: 0; font-family: 'League Gothic', Impact, 'Arial Narrow', sans-serif; font-weight: 400; line-height: .95; text-transform: uppercase; text-wrap: balance; }
+h1 { margin: 26px 0 18px; font-size: clamp(54px, 13vw, 84px); }
+h2 { margin: 44px 0 10px; font-size: 40px; }
+h3 { margin: 20px 0 2px; font-size: 19px; font-weight: 700; }
+p { margin: 0 0 12px; text-wrap: pretty; }
+a { color: var(--gold); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
+.small { margin-top: 36px; font-size: 16px; opacity: .75; }
+.brand { display: inline-flex; align-items: center; gap: 12px; color: var(--paper); font-size: 22px; font-weight: 700; text-decoration: none; }
+.brand img { border-radius: 11px; }
+.play { display: inline-grid; justify-items: center; color: var(--paper); font-weight: 700; text-decoration: none; }
+.play i { display: grid; place-items: center; width: 84px; height: 84px; background: url('./paint/dab_paper.webp') center / 100px no-repeat; transition: scale .15s; }
+.play i::before { content: ''; width: 34px; height: 34px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 14h21M15 5l9 9-9 9'/%3E%3C/svg%3E") center / contain no-repeat; }
+.play:hover i { scale: 1.06; }
+.play:active i { scale: .92; }
+
+.lost { min-height: 100dvh; display: grid; place-items: center; background: linear-gradient(#0b0c0d99, #0b0c0d99), url('./paint/bg_football_tall.webp') center / cover; text-align: center; }
+.lost h1 { margin: 14px 0 6px; font-size: clamp(76px, 20vw, 120px); text-shadow: 0 3px 0 #000a; }
+.lost p { margin-bottom: 22px; font-size: 21px; text-shadow: 0 1px 3px #000; text-wrap: balance; }
+.lost img { filter: drop-shadow(0 8px 14px #000a); }
+@media (min-width: 760px) { .lost { background-image: linear-gradient(#0b0c0d99, #0b0c0d99), url('./paint/bg_football_wide.webp'); } }

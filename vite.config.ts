@@ -7,6 +7,7 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: true,
+    rollupOptions: { input: ['index.html', 'about.html', '404.html'] },
   },
   test: {
     environment: 'node',

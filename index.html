@@ -16,10 +16,10 @@
 <meta property="og:title" content="Ballium">
 <meta property="og:description" content="Two of your sports, five names, one scale. A new theme every day.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/webp" href="/src/paint/ball_nba0_0.webp">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=League+Gothic&display=swap" rel="stylesheet">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="96x96" href="/icon-tab.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
@@ -42,6 +42,7 @@
     <h2 id="sports-title">Pick two sports</h2>
     <p>Both go on the scale. You can play the other two after.</p>
     <div id="sport-list"></div>
+    <a class="about" href="./about.html">About and privacy</a>
   </div>
 
   <div id="invite" role="dialog" aria-modal="true" aria-labelledby="invite-title" hidden>
@@ -51,6 +52,7 @@
     <div id="invite-sports"></div>
     <p>Same theme, same two sports. Name five players: the rarer the name, the more points.</p>
     <div id="invite-play"></div>
+    <a class="about" href="./about.html">About and privacy</a>
   </div>
 
   <div id="typing" role="dialog" aria-modal="true" aria-labelledby="ask" hidden>
@@ -76,6 +78,7 @@
       <h2 id="answers-title">All answers</h2>
       <p>Best known first. The number is what each name weighs, from 10 to 100. Your score is both sides added up, the lighter one twice.</p>
       <div id="lists"></div>
+      <a class="about" href="./about.html">About and privacy</a>
     </div>
     <div id="answers-foot">
       <button id="answers-close" type="button" aria-label="Close and go back to your score"></button>
