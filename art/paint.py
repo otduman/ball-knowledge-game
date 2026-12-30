@@ -1,6 +1,6 @@
 """Repaints the renders in ref/ as loose oil paintings, and paints the grounds and buttons.
 
-Run from this folder: python paint.py [pieces|bg|buttons ...]   (no words: everything)
+Run from this folder: python paint.py [pieces|bg|buttons ...] [football|nba|f1|ufc ...]   (no words: everything)
 Needs numpy, opencv-python and Pillow. Writes to ../src/paint."""
 import cv2, numpy as np, sys, os, json
 from multiprocessing import Pool
@@ -64,8 +64,8 @@ def save(name,rgb,a=None,scale=SC,q=80):
     Image.fromarray((np.clip(im,0,1)*255).astype(np.uint8)).save(os.path.join(OUT,name+'.webp'),quality=q,method=6); return im.shape[1],im.shape[0]
 
 # Tennis is ready to paint but not in the game yet.
-SPORTS=['football','nba']
-GROUND=dict(football=('#23423f','#86a594','#3f8573','#a9bba6'),nba=('#742612','#e07a1f','#f08a24','#c63f16'),tennis=('#35235e','#8f74c4','#5d3aa6','#cddc3a'))
+SPORTS=['football','nba','f1','ufc']
+GROUND=dict(football=('#23423f','#86a594','#3f8573','#a9bba6'),nba=('#742612','#e07a1f','#f08a24','#c63f16'),f1=('#4a0f14','#c4b8ae','#c81e26','#ef4536'),ufc=('#1d2850','#8fa3d6','#3f5cc0','#c23a34'),tennis=('#35235e','#8f74c4','#5d3aa6','#cddc3a'))
 # Two shapes of ground: tall for phones, wide for laptops. In both the dark parts
 # sit where the page puts words, and the loose bright strokes keep clear of them.
 SHAPE=dict(
@@ -120,23 +120,26 @@ def piece(job):
     for i in R.permutation(len(xs))[:len(xs)//(16 if ball else 26)]: C.stroke(xs[i]+R.normal(0,1.5),ys[i]+R.normal(0,1.5),min(9,thin[ys[i],xs[i]]*2+5),4,8,np.clip(hexc('#14100f')*(1+R.normal(0,.2)),0,1),th,mag,0,.9,.5)
     C.layer(30,16,5,13,0,.07,.95,5,.10,.5,thin,True); C.layer(15,10,6,8,.17,.06,.95,2.4,.09,.6,thin,True); C.layer(7,5,6,5,.17,.05,.97,1.,.07,.8,thin,True); C.layer(4,4,5,4,.20,.04,1,.5,.05,.9,thin,True)
     w,h=save(f'{name}_{seed}',C.result(),np.clip(C.cov,0,1),q=82); return name,[int(x0),int(y0),int(x1-x0),int(y1-y0)]
-COL=dict(football=('#7fc9ae','#a9dcc6','#4f9c82'),nba=('#f28c2a','#ffb052','#cf5f17'),tennis=('#d6e24a','#eef08a','#a3b02a'),paper=('#e9dfc6','#fffaf0','#b3a788'))
+COL=dict(football=('#7fc9ae','#a9dcc6','#4f9c82'),nba=('#f28c2a','#ffb052','#cf5f17'),f1=('#f2574a','#ff8a7c','#c22a24'),ufc=('#8fa6f7','#bccbff','#5b74cf'),tennis=('#d6e24a','#eef08a','#a3b02a'),paper=('#e9dfc6','#fffaf0','#b3a788'))
 def dab(sp):
     """The round button."""
-    base,hi,lo=COL[sp]; W=H=340; C=Canvas(np.zeros((H,W,3),np.float32),np.ones((H,W),np.float32),{'football':4,'nba':11,'tennis':8,'paper':6}[sp]); C.cov[:]=0; r=C.rng
+    base,hi,lo=COL[sp]; W=H=340; C=Canvas(np.zeros((H,W,3),np.float32),np.ones((H,W),np.float32),{'football':4,'nba':11,'tennis':8,'paper':6,'f1':9,'ufc':5}[sp]); C.cov[:]=0; r=C.rng
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); C.ang=(np.arctan2(yy-H/2,xx-W/2)+np.pi/2).astype(np.float32)
     for R,w,c in((62,70,lo),(40,80,base),(66,60,base),(20,60,base),(74,16,hi)):
         for k in range(5):
             a=k*1.257+r.random(); C.stroke(W/2+R*np.cos(a),H/2+R*np.sin(a),w,6,20,np.clip(hexc(c)*(1+r.normal(0,.05)),0,1),None,None,1,.97,.6)
     save('dab_'+sp,C.result(),np.clip(C.cov,0,1),q=84)
 if __name__=='__main__':
-    names=['stand','beam']+[a+s for s in SPORTS for a in('pan_','panF_')]+[f'ball_{s}{i}' for s in SPORTS for i in range(3)]
-    only=sys.argv[1:] or ['pieces','bg','buttons']
+    some=[s for s in SPORTS if s in sys.argv[1:]]; only=[a for a in sys.argv[1:] if a not in SPORTS] or ['pieces','bg','buttons']
+    every=not some; SPORTS=some or SPORTS
+    names=(['stand','beam'] if every else [])+[a+s for s in SPORTS for a in('pan_','panF_')]+[f'ball_{s}{i}' for s in SPORTS for i in range(3)]
     with Pool(8) as p:
         if 'bg' in only: a=p.map_async(ground,[(s,k) for s in SPORTS for k in SHAPE]); b=p.map_async(mask,list(SHAPE)); a.get(); b.get()
         if 'pieces' in only:
             box=dict(p.map(piece,[(n,s) for n in names for s in range(3)],chunksize=1))
-            g=json.load(open(os.path.join(HERE,'ref','geo.json'))); g['box']=box; json.dump(g,open(os.path.join(OUT,'geo.json'),'w'),indent=1)
+            g=json.load(open(os.path.join(HERE,'ref','geo.json'))); g['box']=box
+            if not every: g=json.load(open(os.path.join(OUT,'geo.json'))); g['box'].update(box)
+            json.dump(g,open(os.path.join(OUT,'geo.json'),'w'),indent=1)
     if 'buttons' in only:
-        dab('paper')
+        if every: dab('paper')
         for s in SPORTS: dab(s)

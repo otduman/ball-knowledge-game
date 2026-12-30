@@ -1,5 +1,6 @@
 import type { Question } from '../data/daily';
 import type { Player } from '../data/players';
+import { sportById } from '../data/sports';
 import type { SportId } from '../data/types';
 import { MIN_QUERY_LENGTH, searchPlayers } from '../engine/search';
 import { findTyped, normalize } from '../util/text';
@@ -41,7 +42,7 @@ export class Typing {
     byId('ask').textContent = question.ask;
     byId('rule').textContent = question.rule;
     this.input.value = '';
-    this.input.placeholder = sport === 'football' ? 'Footballer’s name' : 'NBA player’s name';
+    this.input.placeholder = sportById(sport).prompt;
     this.panel.hidden = false;
     this.search();
     // Straight away, inside the tap: iOS only brings up the keyboard then.

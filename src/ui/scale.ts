@@ -1,5 +1,6 @@
+import type { Sides } from '../data/sports';
+import { FIRST_SIDES } from '../data/sports';
 import type { SportId } from '../data/types';
-import { SIDES } from '../engine/daily';
 import { LEAST_POINTS, SUPER_RARE, tierOf } from '../engine/scoring';
 import geo from '../paint/geo.json';
 import { Fanfare } from './fanfare';
@@ -8,11 +9,13 @@ import type { Layout } from './layout';
 import { loadPaint } from './paint';
 import { drawTag, shotFor, tagReach } from './tag';
 
-export const COLOUR: Record<SportId, string> = { football: '#7fc9ae', nba: '#f28c2a' };
+export const COLOUR: Record<SportId, string> = { football: '#7fc9ae', nba: '#f28c2a', f1: '#ff6a5c', ufc: '#9db2ff' };
 const PAPER = '#efe6cf';
 
 /** What the game needs from the scale. The tests use a stand-in: jsdom cannot draw. */
 export interface Weighing {
+  /** Puts two sports on the scale, left and right. `fill` it afterwards. */
+  use(sides: Sides): Promise<void>;
   /** A ball falls into a sport's bowl. No points is a wrong name: it bounces out. */
   drop(sport: SportId, points: number): void;
   /** Puts balls straight in at rest, for a run picked up where it was left. */
@@ -75,10 +78,13 @@ const SHARPEST = 2;
 const REPAINT = 0.11;
 const REPAINT_AT_REST = 0.34;
 
-const sign = (sport: SportId) => (sport === 'football' ? -1 : 1);
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-const PIECES = Object.keys(BOXES).flatMap((name) => (name === 'stand' ? ['stand_0'] : [0, 1, 2].map((i) => `${name}_${i}`)));
+/** The paintings of everything that moves with these two sports on the scale. */
+const piecesFor = (sides: Sides) => [
+  'stand_0',
+  ...['beam', ...sides.flatMap((s) => [`pan_${s}`, `panF_${s}`, `ball_${s}0`, `ball_${s}1`, `ball_${s}2`])].flatMap((name) => [0, 1, 2].map((i) => `${name}_${i}`)),
+];
 
 /**
  * The painted scale. Everything is a loose painting moved about on a canvas:
@@ -102,7 +108,8 @@ export class Scale implements Weighing {
 
   private page: Layout | null = null;
   private shape: 'tall' | 'wide' = 'tall';
-  private bowls: Record<SportId, Bowl> = { football: emptyBowl(), nba: emptyBowl() };
+  private sides: Sides = FIRST_SIDES;
+  private bowls = emptyBowls();
   private tilt = 0;
   private tiltSpeed = 0;
   /** How far the colours have moved toward the lighter side, -1 to 1. */
@@ -127,11 +134,24 @@ export class Scale implements Weighing {
     this.wallCtx = this.wall.getContext('2d') as CanvasRenderingContext2D;
   }
 
+  private async load(sides: Sides, shape: string): Promise<void> {
+    const names = [...piecesFor(sides), ...sides.map((s) => `bg_${s}_${shape}`), `mask_${shape}`];
+    await Promise.all(names.filter((n) => !this.art.has(n)).map(async (n) => this.art.set(n, await loadPaint(n))));
+  }
+
+  async use(sides: Sides): Promise<void> {
+    // The old pair stays up until the new paintings are here.
+    if (this.page) await this.load(sides, this.shape);
+    this.sides = sides;
+    this.wallSlide = null;
+    this.bowls = emptyBowls();
+    this.wake();
+  }
+
   /** Loads what this layout needs, then draws it. Safe to call on every resize. */
   async show(page: Layout): Promise<void> {
     const shape = page.width / page.height > 0.8 ? 'wide' : 'tall';
-    const names = [...PIECES, ...SIDES.map((s) => `bg_${s}_${shape}`), `mask_${shape}`];
-    await Promise.all(names.filter((n) => !this.art.has(n)).map(async (n) => this.art.set(n, await loadPaint(n))));
+    await this.load(this.sides, shape);
     const first = this.page === null;
     this.page = page;
     this.shape = shape;
@@ -166,11 +186,11 @@ export class Scale implements Weighing {
       alpha: 1,
     });
     if (this.still.matches) this.settle();
-    else if (tierOf(points) >= 2 && this.page) this.fanfare.begin(points >= SUPER_RARE, this.image(`bg_football_${this.shape}`), COLOUR[sport]);
+    else if (tierOf(points) >= 2 && this.page) this.fanfare.begin(points >= SUPER_RARE, this.image(`bg_${this.sides[0]}_${this.shape}`), COLOUR[sport]);
   }
 
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void {
-    this.bowls = { football: emptyBowl(), nba: emptyBowl() };
+    this.bowls = emptyBowls();
     this.wake();
     this.hill.clear();
     this.tilt = this.tiltSpeed = this.flood = 0;
@@ -199,6 +219,11 @@ export class Scale implements Weighing {
     if (this.page) this.draw();
   }
 
+  /** -1 on the left, 1 on the right. */
+  private sign(sport: SportId): number {
+    return sport === this.sides[0] ? -1 : 1;
+  }
+
   private weight(sport: SportId): number {
     return this.bowls[sport].balls.reduce((n, b) => n + (b.landed ? b.points : 0), 0);
   }
@@ -216,7 +241,7 @@ export class Scale implements Weighing {
       for (let i = 0; i < 4; i++) this.step((dt / 4) * pace);
       const moving =
         Math.abs(this.tiltSpeed) > 0.02 ||
-        SIDES.some((s) => this.bowls[s].balls.some((b) => !b.landed || (b.gone && b.alpha > 0)));
+        this.sides.some((s) => this.bowls[s].balls.some((b) => !b.landed || (b.gone && b.alpha > 0)));
       this.restedFor = moving ? 0 : this.restedFor + dt;
       this.sinceRepaint += dt;
       const asleep = this.asleep();
@@ -241,7 +266,7 @@ export class Scale implements Weighing {
   private asleep(): boolean {
     if (this.fanfare.playing || this.hill.moving || this.labels.length > 0 || this.specks.length > 0) return false;
     if (Math.abs(this.tiltSpeed) > 0.002 || Math.abs(this.lean() - this.flood) > 0.004) return false;
-    return SIDES.every((sport) => {
+    return this.sides.every((sport) => {
       const { swing, swingSpeed, balls } = this.bowls[sport];
       if (Math.abs(swing) > 0.002 || Math.abs(swingSpeed) > 0.01) return false;
       return balls.every((b) => (b.gone ? b.alpha === 0 : b.landed && Math.hypot(...b.speed) < 0.06));
@@ -257,7 +282,7 @@ export class Scale implements Weighing {
 
   /** How far the heavier side should pull everything, -1 to 1. */
   private lean(): number {
-    return clamp((this.weight('nba') - this.weight('football')) / FULL_TIP, -1, 1);
+    return clamp((this.weight(this.sides[1]) - this.weight(this.sides[0])) / FULL_TIP, -1, 1);
   }
 
   /** A golden page needs less shade behind its words. */
@@ -267,7 +292,7 @@ export class Scale implements Weighing {
 
   /** The super rare ball on its way down, if there is one. */
   private falling(): { sport: SportId; ball: Ball } | undefined {
-    for (const sport of SIDES) {
+    for (const sport of this.sides) {
       const ball = this.bowls[sport].balls.find((b) => !b.landed && b.points >= SUPER_RARE);
       if (ball) return { sport, ball };
     }
@@ -293,9 +318,9 @@ export class Scale implements Weighing {
     this.tilt = clamp(this.tilt + this.tiltSpeed * dt, -MOST_TILT, MOST_TILT);
     this.flood += (lean - this.flood) * Math.min(1, dt * 1.7);
 
-    for (const sport of SIDES) {
+    for (const sport of this.sides) {
       const bowl = this.bowls[sport];
-      bowl.swingSpeed += (-bowl.swing * 30 - bowl.swingSpeed * 1.8 - sign(sport) * pull * 0.16) * dt;
+      bowl.swingSpeed += (-bowl.swing * 30 - bowl.swingSpeed * 1.8 - this.sign(sport) * pull * 0.16) * dt;
       bowl.swing += bowl.swingSpeed * dt;
       this.roll(sport, dt);
     }
@@ -338,7 +363,7 @@ export class Scale implements Weighing {
       if (!b.landed) this.land(sport, b);
       if (!b.points) {
         b.gone = true;
-        b.speed = [sign(sport) * 2.3, -1.4, 4.2];
+        b.speed = [this.sign(sport) * 2.3, -1.4, 4.2];
         continue;
       }
       for (const i of [0, 1, 2] as const) {
@@ -372,13 +397,13 @@ export class Scale implements Weighing {
     for (const ball of [a, b]) {
       if (ball.points) continue;
       ball.gone = true;
-      ball.speed = [sign(sport) * 2.3, -1.4, 4];
+      ball.speed = [this.sign(sport) * 2.3, -1.4, 4];
     }
   }
 
   private land(sport: SportId, ball: Ball): void {
     ball.landed = true;
-    this.tiltSpeed += sign(sport) * (ball.points ? 0.25 + (ball.points / 100) * 0.75 : 0.12);
+    this.tiltSpeed += this.sign(sport) * (ball.points ? 0.25 + (ball.points / 100) * 0.75 : 0.12);
     this.bowls[sport].swingSpeed += (Math.random() - 0.5) * 1.2;
     this.onLand(sport, ball.points);
     if (!this.page) return;
@@ -388,9 +413,9 @@ export class Scale implements Weighing {
     const tier = tierOf(ball.points);
     if (ball.points && tier >= 2) this.fanfare.hit({ x, y: y + 40 * k, points: ball.points, sport, colour: COLOUR[sport], k });
     if (tier === 3) {
-      this.tiltSpeed += sign(sport) * 1.1;
+      this.tiltSpeed += this.sign(sport) * 1.1;
       // Everything else on the scale jumps.
-      for (const s of SIDES) for (const b of this.bowls[s].balls) if (b !== ball && b.landed && !b.gone) b.speed[2] += 1.6 + Math.random();
+      for (const s of this.sides) for (const b of this.bowls[s].balls) if (b !== ball && b.landed && !b.gone) b.speed[2] += 1.6 + Math.random();
       return;
     }
     this.labels.push({
@@ -431,14 +456,14 @@ export class Scale implements Weighing {
   /** The end of the beam that a bowl hangs from. */
   private hookAt(sport: SportId): [number, number] {
     const [x, y] = this.place(PIVOT_X, PIVOT_Y);
-    const arm = (PIVOT_X - HOOK_X) * (this.page as Layout).size * sign(sport);
+    const arm = (PIVOT_X - HOOK_X) * (this.page as Layout).size * this.sign(sport);
     return [x + arm * Math.cos(this.tilt), y + arm * Math.sin(this.tilt)];
   }
 
   private bowlAt(sport: SportId): [number, number] {
     const [x, y] = this.hookAt(sport);
     const { size } = this.page as Layout;
-    return [x - sign(sport) * (BOWL_X - HOOK_X) * size, y + (BOWL_Y - HOOK_Y) * size];
+    return [x - this.sign(sport) * (BOWL_X - HOOK_X) * size, y + (BOWL_Y - HOOK_Y) * size];
   }
 
   private piece(name: string, painting: number): void {
@@ -479,7 +504,7 @@ export class Scale implements Weighing {
     ctx.translate(-px, -py);
     this.piece('beam', this.painting);
     ctx.restore();
-    for (const sport of SIDES) this.drawBowl(sport);
+    for (const sport of this.sides) this.drawBowl(sport);
     ctx.globalAlpha = 1;
   }
 
@@ -502,17 +527,17 @@ export class Scale implements Weighing {
       ctx.save();
       ctx.globalAlpha = clamp((LABEL_LASTS - l.age) * 3, 0, 1);
       ctx.translate(clamp(l.x, reach, (this.page as Layout).width - reach), l.y);
-      drawTag(ctx, word, l.points, COLOUR[l.sport], l.size, l.age, -sign(l.sport));
+      drawTag(ctx, word, l.points, COLOUR[l.sport], l.size, l.age, -this.sign(l.sport));
       ctx.restore();
     }
     ctx.globalAlpha = 1;
   }
 
-  /** Football's colours, the NBA's over them from the right, and shade behind the words. */
+  /** The left sport's colours, the right one's over them, and shade behind the words. */
   private ground(density: number): void {
     const { wallCtx: ctx, overCtx: over } = this;
     const { width, height } = this.page as Layout;
-    const left = this.image(`bg_football_${this.shape}`);
+    const left = this.image(`bg_${this.sides[0]}_${this.shape}`);
     // Cut the sides off a ground that is too broad; stretch one that is too narrow.
     const across = Math.max(width, (left.width / left.height) * height);
     const x = (width - across) / 2;
@@ -532,7 +557,7 @@ export class Scale implements Weighing {
     over.save();
     over.translate(width, 0);
     over.scale(-1, 1);
-    over.drawImage(this.image(`bg_nba_${this.shape}`), x, 0, across, height);
+    over.drawImage(this.image(`bg_${this.sides[1]}_${this.shape}`), x, 0, across, height);
     over.restore();
     over.globalCompositeOperation = 'destination-in';
     over.drawImage(this.image(`mask_${this.shape}`), width / 2 - across - slide, 0, across * 2, height);
@@ -559,7 +584,7 @@ export class Scale implements Weighing {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(this.bowls[sport].swing);
-    if (sport === 'nba') ctx.scale(-1, 1);
+    if (this.sign(sport) > 0) ctx.scale(-1, 1);
     ctx.translate(-hx, -hy);
     this.piece(`pan_${sport}`, this.painting);
     const back = [...this.bowls[sport].balls].sort((a, b) => b.at[1] - a.at[1]);
@@ -574,7 +599,7 @@ export class Scale implements Weighing {
     const { size } = this.page as Layout;
     const [cx, cy] = this.place(BOWL_X, BOWL_Y);
     // Undo the mirror so that the light still falls on the ball from the left.
-    const mirror = sport === 'nba' ? -1 : 1;
+    const mirror = -this.sign(sport);
     const x = cx + mirror * ball.at[0] * geo.k * size;
     const y = cy - ball.at[2] * geo.kz * size - ball.at[1] * geo.ky * size;
     const r = ball.radius * geo.k * size;
@@ -611,6 +636,8 @@ export class Scale implements Weighing {
     ctx.restore();
   }
 }
+
+const emptyBowls = (): Record<SportId, Bowl> => ({ football: emptyBowl(), nba: emptyBowl(), f1: emptyBowl(), ufc: emptyBowl() });
 
 function emptyBowl(): Bowl {
   return { balls: [], swing: 0, swingSpeed: 0 };

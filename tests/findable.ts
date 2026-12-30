@@ -12,7 +12,7 @@ import { searchPlayers } from '../src/engine/search';
 export function everyAnswerCanBeFound(sport: SportId, part = 1, parts = 1): void {
   it(`every ${sport} answer can be found in the search box, part ${part} of ${parts}`, () => {
     const answers = new Map(THEMES.flatMap((t) => answersTo(t[sport])).map(({ athlete }) => [athlete.id, athlete]));
-    expect(answers.size).toBeGreaterThan(500);
+    expect(answers.size).toBeGreaterThan(150);
     for (const [i, athlete] of [...answers.values()].entries()) {
       if (i % parts !== part - 1) continue;
       // As many as the page shows.

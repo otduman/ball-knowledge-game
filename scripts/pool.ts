@@ -16,7 +16,9 @@ export interface Person {
   plays: boolean;
 }
 
-const JOB: Record<SportId, string> = { football: 'Q937857', nba: 'Q3665646' };
+const JOB: Record<SportId, string> = { football: 'Q937857', nba: 'Q3665646', f1: 'Q10841764', ufc: 'Q11607585' };
+/** Football and the NBA are the men's game here. Women raced in F1, and are half the reason to watch the UFC. */
+const MEN_ONLY: readonly SportId[] = ['football', 'nba'];
 const BATCH = 250;
 
 interface Member { ns: number; title: string; pageprops?: { wikibase_item?: string } }
@@ -86,7 +88,7 @@ export async function lookUp(sport: SportId, ids: Iterable<string>): Promise<Map
       `SELECT ?p ?title ?links ?dob ?plays WHERE { VALUES ?p { ${values} } ?p wdt:P31 wd:Q5 ; wikibase:sitelinks ?links . ` +
         '?a schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title . ' +
         `OPTIONAL { ?p wdt:P569 ?dob } BIND(EXISTS { ?p wdt:P106 wd:${JOB[sport]} } AS ?plays) ` +
-        'FILTER NOT EXISTS { ?p wdt:P21 wd:Q6581072 } }',
+        `${MEN_ONLY.includes(sport) ? 'FILTER NOT EXISTS { ?p wdt:P21 wd:Q6581072 }' : ''} }`,
     );
     for (const r of rows) {
       const qid = idOf(r.p?.value);
@@ -100,18 +102,20 @@ export async function lookUp(sport: SportId, ids: Iterable<string>): Promise<Map
 
 const CONTINENT = { europe: 'Q46', africa: 'Q15' };
 
-/** Which of these people were born on a continent, by the country their birthplace is in today. */
-export async function bornIn(continent: keyof typeof CONTINENT, ids: Iterable<string>): Promise<Set<string>> {
+/** Which of these people fit a condition in Wikidata's own language, where they are ?p. */
+export async function those(ids: Iterable<string>, condition: string): Promise<Set<string>> {
   const all = [...new Set(ids)].sort();
   const out = new Set<string>();
-  // Spain and France own land in Africa and are filed under it as well.
-  const only = continent === 'africa' ? `FILTER NOT EXISTS { ?country wdt:P30 wd:${CONTINENT.europe} }` : '';
   for (let i = 0; i < all.length; i += BATCH) {
     const values = all.slice(i, i + BATCH).map((q) => `wd:${q}`).join(' ');
-    const rows = await sparql(
-      `SELECT DISTINCT ?p WHERE { VALUES ?p { ${values} } ?p wdt:P19/wdt:P17 ?country . ?country wdt:P30 wd:${CONTINENT[continent]} . ${only} }`,
-    );
-    for (const r of rows) out.add(idOf(r.p?.value));
+    for (const r of await sparql(`SELECT DISTINCT ?p WHERE { VALUES ?p { ${values} } ${condition} }`)) out.add(idOf(r.p?.value));
   }
   return out;
+}
+
+/** Which of these people were born on a continent, by the country their birthplace is in today. */
+export async function bornIn(continent: keyof typeof CONTINENT, ids: Iterable<string>): Promise<Set<string>> {
+  // Spain and France own land in Africa and are filed under it as well.
+  const only = continent === 'africa' ? `FILTER NOT EXISTS { ?country wdt:P30 wd:${CONTINENT.europe} }` : '';
+  return those(ids, `?p wdt:P19/wdt:P17 ?country . ?country wdt:P30 wd:${CONTINENT[continent]} . ${only}`);
 }

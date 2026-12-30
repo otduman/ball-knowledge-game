@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Sides } from '../src/data/sports';
 import type { SportId } from '../src/data/types';
 import { EPOCH_UTC } from '../src/engine/calendar';
 import { answersTo, scoreOf, loadRun, themeFor } from '../src/engine/daily';
@@ -15,9 +16,13 @@ const BODY = /<body[^>]*>([\s\S]*?)<\/body>/.exec(html)?.[1] ?? '';
 /** Balls land the moment they are dropped. */
 class InstantScale implements Weighing {
   dropped: Array<[SportId, number]> = [];
+  sides: Sides | null = null;
   filled = 0;
   ranked: [number, SportId] | null = null;
   onLand: Weighing['onLand'] = () => {};
+  async use(sides: Sides): Promise<void> {
+    this.sides = sides;
+  }
   drop(sport: SportId, points: number): void {
     this.dropped.push([sport, points]);
     this.onLand(sport, points);
@@ -32,10 +37,10 @@ class InstantScale implements Weighing {
 }
 
 let scale: InstantScale;
-function mount(query = ''): void {
+function mount(query = '?sports=football+nba'): Promise<void> {
   document.body.innerHTML = BODY.replace(/<script[\s\S]*?<\/script>/g, '');
   scale = new InstantScale();
-  start(scale, { now: new Date(), query });
+  return start(scale, { now: new Date(), query });
 }
 
 const $ = <T extends HTMLElement>(css: string) => document.querySelector<T>(css);
@@ -64,10 +69,10 @@ function playAll(): void {
 }
 
 describe('the game on the page', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers({ now: EPOCH_UTC + 12 * 3600_000 });
     window.localStorage.clear();
-    mount();
+    await mount();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -81,16 +86,16 @@ describe('the game on the page', () => {
     const [first, sixth] = [answersTo(themeFor(1).football)[0], answersTo(themeFor(1).football)[5]];
     name('football', first?.athlete.name ?? '');
     expect(scale.dropped).toEqual([['football', first?.points]]);
-    expect(text('.side.football .total')).toBe(String(first?.points));
+    expect(text('.side.left .total')).toBe(String(first?.points));
     name('football', sixth?.athlete.name ?? '');
-    expect(text('.side.football .total')).toBe(String((first?.points ?? 0) + (sixth?.points ?? 0)));
-    expect(text('.side.nba .total')).toBe('');
+    expect(text('.side.left .total')).toBe(String((first?.points ?? 0) + (sixth?.points ?? 0)));
+    expect(text('.side.right .total')).toBe('');
     expect(document.querySelectorAll('.foot .done')).toHaveLength(2);
     expect($('#typing')?.hidden).toBe(true);
   });
 
   it('marks the lighter side, whose points count twice, and moves the mark as the scale tips', () => {
-    const marked = () => [...document.querySelectorAll<HTMLElement>('.twice')].filter((m) => !m.hidden).map((m) => m.closest('.side, .sum')?.classList[1]);
+    const marked = () => [...document.querySelectorAll<HTMLElement>('.twice')].filter((m) => !m.hidden).map((m) => (m.closest('.side, .sum')?.classList[1] === 'left' ? 'football' : 'nba'));
     expect(text('#line')).toContain('×2');
     expect(marked()).toEqual([]);
     name('football', answer('football', 0));
@@ -102,8 +107,8 @@ describe('the game on the page', () => {
   it('strikes out a wrong name and weighs it nothing', () => {
     name('football', 'Gianluigi Buffon');
     expect(scale.dropped).toEqual([['football', 0]]);
-    expect(text('.side.football .wrong')).toBe('Buffon');
-    expect(text('.side.football .total')).toBe('0');
+    expect(text('.side.left .wrong')).toBe('Buffon');
+    expect(text('.side.left .total')).toBe('0');
   });
 
   it('makes a scene of a super rare name, keeps it gold, and gives it time to finish', () => {
@@ -141,21 +146,21 @@ describe('the game on the page', () => {
 
   it('holds the last name for a sport that has had none', () => {
     for (const i of [0, 1, 2, 3]) name('football', answer('football', i));
-    expect($<HTMLButtonElement>('.side.football')?.disabled).toBe(true);
+    expect($<HTMLButtonElement>('.side.left')?.disabled).toBe(true);
     expect(text('.foot')).toContain('an NBA player');
   });
 
-  it('ends with a score, a verdict and the streak, and is still there on reload', () => {
+  it('ends with a score, a verdict and the streak, and is still there on reload', async () => {
     playAll();
     const total = String(scoreOf(loadRun(1)).total);
     expect(text('.score strong')).toBe(total);
-    const { football, nba } = scoreOf(loadRun(1));
+    const [football, nba] = scoreOf(loadRun(1)).weights;
     expect(scale.ranked).toEqual([Number(total), football > nba ? 'football' : 'nba']);
     expect(text('#line')).toContain('estimate');
     expect(text('.next')).toContain('1 day streak');
     expect(text('.next')).toContain('Next in 12h');
     const title = text('#title');
-    mount();
+    await mount();
     expect(scale.filled).toBe(5);
     expect(scale.ranked?.[0]).toBe(Number(total));
     expect(text('.score strong')).toBe(total);
@@ -174,17 +179,60 @@ describe('the game on the page', () => {
     expect($('#answers')?.hidden).toBe(true);
   });
 
+  it('asks somebody new which two sports, and remembers', async () => {
+    await mount('');
+    expect($('#sports')?.hidden).toBe(false);
+    const sport = (at: number) => document.querySelectorAll<HTMLElement>('#sport-list button')[at] as HTMLElement;
+    sport(3).click();
+    sport(3).click();
+    expect(sport(3).getAttribute('aria-pressed')).toBe('false');
+    sport(3).click();
+    sport(2).click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect($('#sports')?.hidden).toBe(true);
+    expect(scale.sides).toEqual(['f1', 'ufc']);
+    expect([...document.querySelectorAll<HTMLElement>('.side')].map((s) => s.dataset.sport)).toEqual(['f1', 'ufc']);
+    await mount('');
+    expect($('#sports')?.hidden).toBe(true);
+    expect(scale.sides).toEqual(['f1', 'ufc']);
+  });
+
+  it('only lets the sports be changed before the first name', () => {
+    expect($('#change')?.hidden).toBe(false);
+    name('football', answer('football', 0));
+    expect($('#change')?.hidden).toBe(true);
+  });
+
+  it('offers the other two sports after the first two, and keeps both runs', async () => {
+    playAll();
+    const first = text('.score strong');
+    const swap = async () => {
+      ($('.actions button:nth-of-type(3)') as HTMLElement).click();
+      await vi.advanceTimersByTimeAsync(10);
+    };
+    await swap();
+    expect(scale.sides).toEqual(['f1', 'ufc']);
+    expect($('#change')?.hidden).toBe(true);
+    for (const i of [0, 1, 2]) name('f1', answer('f1', i));
+    for (const i of [0, 1]) name('ufc', answer('ufc', i));
+    vi.advanceTimersByTime(4000);
+    expect(text('.next')).toContain('1 day streak');
+    await swap();
+    expect(text('.score strong')).toBe(first);
+  });
+
   it('offers the new theme once the day has changed', () => {
     playAll();
     vi.advanceTimersByTime(13 * 3600_000);
     expect(text('.actions .dab:last-child')).toBe('New theme');
   });
 
-  it('does not save or count practice, and moves on to the next theme', () => {
-    mount('?try=1');
+  it('does not save or count practice, and moves on to the next theme', async () => {
+    await mount('?try=1');
     playAll();
     expect(window.localStorage.length).toBe(0);
     ($('.actions button:nth-of-type(3)') as HTMLElement).click();
+    await vi.advanceTimersByTimeAsync(10);
     expect(text('#title')).toBe(themeFor(2).title);
     expect(scale.ranked).toBeNull();
   });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COUNTRY_REGION, REGIONS } from '../src/data/regions';
 import { ATHLETES } from '../src/data/rosters';
+import { PLAYERS_OF } from '../src/data/players';
 import { SPORTS } from '../src/data/sports';
 
 describe('roster integrity', () => {
@@ -53,8 +54,8 @@ describe('coverage', () => {
     expect(empty.map((r) => r.label)).toEqual([]);
   });
 
-  it('has at least one athlete in every sport', () => {
-    const empty = SPORTS.filter((s) => !ATHLETES.some((a) => a.sport === s.id));
-    expect(empty.map((s) => s.label)).toEqual([]);
+  it('has players in every sport', () => {
+    const few = SPORTS.filter((s) => PLAYERS_OF[s.id].length < 500);
+    expect(few.map((s) => s.label)).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-export type SportId = 'football' | 'nba';
+export type SportId = 'football' | 'nba' | 'f1' | 'ufc';
 
 export type RegionId =
   | 'africa'
@@ -15,6 +15,12 @@ export interface Sport {
   id: SportId;
   /** Shown at the end of a run. */
   label: string;
+  /** Stands for the sport in a shared result. */
+  icon: string;
+  /** One of its people: "a footballer". */
+  one: string;
+  /** Asks for a name in the search box. */
+  prompt: string;
 }
 
 export interface Region {

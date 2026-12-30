@@ -24,8 +24,8 @@ import { getJson } from './wiki';
 const DAYS = 60;
 const BATCH = 50;
 /**
- * How far down each list to ask, by lasting fame. The 200th best known pays
- * the most there is, so whoever is further down than this is a deep cut anyway.
+ * How far down each list to ask, by lasting fame. Whoever is further down than
+ * the 200th best known pays the most there is anyway.
  */
 const KNOWN = 200;
 const FILE = 'src/data/players.json';

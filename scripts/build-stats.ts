@@ -23,96 +23,16 @@ import { normalize, slugify } from '../src/util/text';
 import { CLUB_SOURCES } from './career-sources';
 import type { Person } from './pool';
 import { bornIn, lookUp, membersBelow, membersOf, wellKnownFootballers } from './pool';
-import { getJson, pagesByTitle } from './wiki';
-
-interface Found {
-  /** Article title. */
-  title: string;
-  /** What the table says about them: goals, points, a year. */
-  note: string;
-}
-
-interface Source {
-  id: string;
-  sport: 'football' | 'nba';
-  article: string;
-  /** How many different people the article itself says there are, where it does. */
-  expect?: number;
-  /** Named in the article but not asked for, by article title. */
-  leaveOut?: readonly string[];
-  /** For people listed more than once: count the times, or keep the first and best. */
-  repeats?: 'count' | 'best';
-  read(text: string): Found[];
-}
-
-/** The text from one heading to the next of the same level. */
-function section(text: string, heading: string): string {
-  const lines = text.split('\n');
-  const level = (/^=+/.exec(heading) as RegExpExecArray)[0].length;
-  const start = lines.findIndex((l) => l.replace(/\s/g, '') === heading.replace(/\s/g, ''));
-  if (start < 0) throw new Error(`no section ${heading}`);
-  let end = lines.findIndex((l, i) => i > start && (/^=+/.exec(l)?.[0].length ?? 99) <= level);
-  if (end < 0) end = lines.length;
-  return lines.slice(start + 1, end).join('\n');
-}
-
-function clean(text: string): string {
-  return text
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<ref[^>]*\/>/g, '')
-    .replace(/<ref[\s\S]*?<\/ref>/g, '');
-}
-
-const rowsOf = (text: string): string[] => clean(text).split(/\n\|-[^\n]*/);
-
-/** The first person named in a piece of a table row, as an article title. */
-function person(row: string): string | null {
-  // Seasons and tournaments are links too: [[1973–74 in English football|1973–74]].
-  const text = row.replace(/\[\[\d{4}[^\]]*\]\]/g, '');
-  const sort = /\{\{sort ?name\|([^{}]*)\}\}/i.exec(text);
-  if (sort && /nolink=1/.test(sort[1] as string)) return null;
-  const link = /\[\[(?!File:)([^\]|]+)(?:\|[^\]]*)?\]\]/.exec(text);
-  if (sort && (!link || sort.index < link.index)) {
-    const parts = (sort[1] as string).split('|').map((p) => p.trim());
-    const plain = parts.filter((p) => !p.includes('='));
-    const dab = parts.find((p) => p.startsWith('dab='))?.slice(4);
-    const name = `${plain[0] ?? ''} ${plain[1] ?? ''}`.trim();
-    return plain[2] || (dab ? `${name} (${dab})` : name);
-  }
-  return link ? (link[1] as string).trim() : null;
-}
-
-const NAME_CELL = /sortname|data-sort-value="[^"]+"[^\n]*\[\[|scope="?row"?[^\n]*\[\[/i;
-
-/** People in rows that pass, one entry per row; the note comes from the whole row. */
-function read(text: string, note: (row: string) => string | null, nameCell: RegExp = NAME_CELL): Found[] {
-  const out: Found[] = [];
-  for (const row of rowsOf(text)) {
-    const line = row.split('\n').find((l) => nameCell.test(l));
-    const title = line ? person(line) : null;
-    const says = title ? note(row) : null;
-    if (title && says !== null) out.push({ title, note: says });
-  }
-  return out;
-}
-
-const YEAR = /\b(?:19|20)\d\d\b/;
+import { F1_GROUPS, F1_SOURCES, inF1 } from './read-f1';
+import { inTheUfc, NICKNAMES, UFC_GROUPS, UFC_SOURCES } from './read-ufc';
+import type { Found, Group, People, Source } from './tables';
+import { article, both, carried, flagged, person, read, rowsOf, section, YEAR } from './tables';
+import { pagesByTitle } from './wiki';
 
 /** NBA season templates name the year a season starts in unless told "end". */
 function seasonEnd(row: string): string | null {
   const m = /\{\{nba ?y(?:ear)?\|(\d{4})([^}]*)\}\}/i.exec(row);
   return m ? String(Number(m[1]) + 1) : null;
-}
-
-/** A table that spans one year or tournament over several rows only names it once. */
-function carried(find: (row: string) => string | null): (row: string) => string | null {
-  let last: string | null = null;
-  return (row) => (last = find(row) ?? last);
-}
-
-/** Everybody with a flag beside their name, for lists that put several people in one row. */
-function flagged(row: string): string[] {
-  return [...row.matchAll(/\{\{flag ?icon\|[^{}]*\}\}[\s']*\[\[([^\]|]+)/gi)].map((m) => (m[1] as string).trim());
 }
 
 /** The first person with a flag beside their name in each row. */
@@ -150,6 +70,8 @@ function leaders(text: string, amount: RegExp, nameCell: RegExp = /sortname/): F
 const THOUSANDS = /(?:^|\|)\s*'*(\d{1,2},\d{3})'*\s*(?:\||$)/m;
 
 const SOURCES: Source[] = [
+  ...F1_SOURCES,
+  ...UFC_SOURCES,
   {
     id: 'pl100', sport: 'football', expect: 35,
     article: 'List of footballers with 100 or more Premier League goals',
@@ -474,25 +396,57 @@ const SOURCES: Source[] = [
   },
 ];
 
-type People = Set<string>;
-const both = (a: People, b: People): People => new Set([...a].filter((q) => b.has(q)));
 /**
- * In a club's category for their years in its academy, without a match for the
- * first team. Found by reading the clubs in the infobox of everybody well known.
+ * In a club's category without a match for the first team: for their years in its
+ * academy or second team, or, in the NBA, for a contract that ended before the
+ * season. Found by check-clubs.ts in everybody's career table, then read by hand.
  */
-const ACADEMY_ONLY: Record<string, string[]> = {
-  bar: ['Takefusa Kubo', 'Mauro Icardi', 'André Onana', 'Xavi Simons'],
-  mci: ['Ryan Giggs', 'Jadon Sancho', 'Loris Karius', 'Jeremie Frimpong', 'Wayne Hennessey'],
-  psg: ['Patrice Evra', 'Abou Diaby', 'Steven Nzonzi', 'Yacine Brahimi'],
-  ars: ['Jonjo Shelvey', 'Jay Bothroyd', 'Hal Robson-Kanu', 'Donyell Malen'],
-  che: ['Declan Rice'],
-  bay: ['Kenan Yıldız'],
-  mil: ['Enzo Maresca'],
+const NEVER_PLAYED: Record<string, string[]> = {
+  bar: ['Takefusa Kubo', 'Mauro Icardi', 'André Onana', 'Xavi Simons', 'Keita Baldé', 'Dani Pacheco', 'Fran Mérida', 'Arnau Tenas', 'Paik Seung-ho', 'Santiago Bueno', 'Andri Guðjohnsen', 'Adam Aznou', 'Sergi Palencia'],
+  mun: ['Pierluigi Gollini', 'Danny Guthrie', 'Jack Harrison (footballer, born 1996)', 'Alex Bruce (footballer, born 1984)', 'Mats Møller Dæhli', 'Duncan Watmore'],
+  liv: ['Alexander Kačaniklić', 'David Nugent', 'Nigel Adkins'],
+  ars: ['Jonjo Shelvey', 'Jay Bothroyd', 'Hal Robson-Kanu', 'Donyell Malen', 'Dwight Gayle', 'Leon Britton', 'Nathan Tella', 'Chido Obi', 'Omari Hutchinson', 'Ovie Ejaria', 'Bradley Johnson', "Jamie O'Hara (footballer)"],
+  che: ['Declan Rice', 'Rio Ngumoha', 'Tino Livramento', 'Neil Etheridge', 'Rhian Brewster', 'Gökhan Töre', 'Marcin Bułka', 'Jermaine Beckford', 'Leroy Lita', 'Dean Furman'],
+  mci: ['Ryan Giggs', 'Jadon Sancho', 'Loris Karius', 'Jeremie Frimpong', 'Wayne Hennessey', 'Jamie Gittens', 'David Brooks (footballer)', 'Tyler Fletcher', 'Rabbi Matondo', 'Omar Rekik', 'Javairô Dilrosun', 'Carlos Forbs'],
+  bay: ['Kenan Yıldız', 'Nicola Sansone', 'Roberto Soriano', 'Georg Niedermeier', 'Marco Richter'],
+  psg: ['Patrice Evra', 'Abou Diaby', 'Steven Nzonzi', 'Yacine Brahimi', 'Mike Maignan', 'Abdelaziz Barrada', 'Habib Beye', 'Fodé Ballo-Touré', 'Khalilou Fadiga', 'Sébastien Corchia', 'Mory Diaw', 'Andy Diouf', 'Boubakary Soumaré', 'Dylan Batubinsika'],
+  mil: ['Enzo Maresca', 'Gianluca Pessotto', 'Fabrizio Miccoli', 'Raoul Bellanova'],
+  lal: ['Dave Meyers (basketball)'],
+  nyk: ['Drew Eubanks'],
+  bkn: ['Darvin Ham'],
 };
+/** Played for a club that their article is not filed under. */
+const PLAYED: Record<string, string[]> = {
+  rma: ['Enzo Zidane'],
+  mil: ['Mario Gila'],
+  sas: ['Ike Diogu'],
+  bkn: ['Phil Ford (basketball)', 'Art Heyman', 'Shabazz Napier'],
+  phi: ['Kwame Brown', 'Jalen McDaniels'],
+};
+/** Wikidata ids of these articles. Throws when one is gone. */
+const named = async (titles: readonly string[] = []) => {
+  const pages = await pagesByTitle(titles);
+  return titles.map((title) => {
+    const qid = pages.get(title)?.qid;
+    if (!qid) throw new Error(`no article for ${title}`);
+    return qid;
+  });
+};
+
+/** Mistakes in Wikipedia's categories and in Wikidata, by question. */
+const WRONG: Record<string, string[]> = {
+  ufclatin: ['Justin Gaethje', 'Kenny Florian'],
+  ufcwrestler: ['Ilia Topuria', 'Tatiana Suarez'],
+};
+const MISSING: Record<string, string[]> = {
+  ufcactor: ['Francis Ngannou'],
+};
+
 /** Everybody who played for a club, from the men's categories. */
 const club = async (id: string): Promise<People> => {
   const all = await membersOf(...(CLUB_SOURCES[id] as string[]).filter((c) => !/W\.F\.C|Women|women|Femen|Fémin|Femení/.test(c)));
-  for (const page of (await pagesByTitle(ACADEMY_ONLY[id] ?? [])).values()) if (page.qid) all.delete(page.qid);
+  for (const qid of await named(NEVER_PLAYED[id])) all.delete(qid);
+  for (const qid of await named(PLAYED[id])) all.add(qid);
   return all;
 };
 /** Everybody who played for at least two of these clubs. */
@@ -501,16 +455,6 @@ async function twoOf(...ids: string[]): Promise<People> {
   const twice = new Set<string>();
   for (const id of ids) for (const q of await club(id)) (once.has(q) ? twice : once).add(q);
   return twice;
-}
-
-interface Group {
-  id: string;
-  sport: 'football' | 'nba';
-  /** Where it comes from, for the record. */
-  from: string;
-  who(): Promise<People>;
-  /** For a category that is not only for players: leave out whoever Wikidata does not call one. */
-  playersOnly?: true;
 }
 
 const clubGroup = (id: string, sport: Group['sport']): Group => ({
@@ -523,6 +467,8 @@ const inThePremierLeague = () => membersOf('Premier League players');
 
 /** Questions answered by belonging to a category, or to two of several. */
 const GROUPS: Group[] = [
+  ...F1_GROUPS,
+  ...UFC_GROUPS,
   ...['rma', 'bar', 'mun', 'liv', 'ars', 'che', 'mci', 'bay', 'psg', 'mil'].map((id) => clubGroup(id, 'football')),
   ...['lal', 'gsw', 'chi', 'bos', 'nyk', 'mia', 'cle', 'sas', 'bkn', 'phi'].map((id) => clubGroup(id, 'nba')),
   { id: 'giants2', sport: 'football', from: 'Categories: players of Real Madrid CF, FC Barcelona, FC Bayern Munich, Paris Saint-Germain FC, AC Milan', who: () => twoOf('rma', 'bar', 'bay', 'psg', 'mil') },
@@ -554,22 +500,10 @@ const NOT_REALLY = [
 const MODERN = 1950;
 const OLD_LANGUAGES = 8;
 
-interface Revision { timestamp: string; slots: { main: { content: string } } }
-
-async function article(title: string): Promise<{ text: string; asOf: string }> {
-  const data = await getJson<{ query: { pages: Array<{ missing?: boolean; revisions?: Revision[] }> } }>(
-    'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1' +
-      `&prop=revisions&rvprop=content|timestamp&rvslots=main&titles=${encodeURIComponent(title)}`,
-  );
-  const revision = data.query.pages[0]?.revisions?.[0];
-  if (!revision) throw new Error(`no article ${title}`);
-  return { text: revision.slots.main.content, asOf: revision.timestamp.slice(0, 10) };
-}
-
 /** Where each player's Wikipedia article is, for the scripts. Also keeps ids the same from one run to the next. */
 const ARTICLES = 'scripts/players.json';
 const OUT = 'src/data/players.json';
-const SPORTS = ['football', 'nba'] as const;
+const SPORTS = ['football', 'nba', 'f1', 'ufc'] as const;
 
 /** "Ronaldo (Brazilian footballer)" is Ronaldo. */
 const nameIn = (title: string): string => title.replace(/\s*\([^)]*\)$/, '');
@@ -586,7 +520,12 @@ async function main(): Promise<void> {
     return;
   }
   const groups: Array<{ group: Group; who: People }> = [];
-  for (const group of GROUPS) groups.push({ group, who: await group.who() });
+  for (const group of GROUPS) {
+    const who = new Set(await group.who());
+    for (const qid of await named(WRONG[group.id])) who.delete(qid);
+    for (const qid of await named(MISSING[group.id])) who.add(qid);
+    groups.push({ group, who });
+  }
 
   const curated = JSON.parse(readFileSync('scripts/people.json', 'utf8')) as Record<string, string>;
   // Asked for in the same order as enrich-roster.ts, so both share one cache.
@@ -607,6 +546,8 @@ async function main(): Promise<void> {
   const wide = {
     football: new Set([...(await wellKnownFootballers(WELL_KNOWN)), ...(await inThePremierLeague())]),
     nba: await inTheNba(),
+    f1: await inF1(),
+    ufc: await inTheUfc(),
   };
   const allStars = groups.find((g) => g.group.id === 'allstar')?.who as People;
 
@@ -639,7 +580,7 @@ async function main(): Promise<void> {
     for (const q of fromTables) if (!people.has(q)) console.log(`  not a man: ${[...pages.values()].find((p) => p.qid === q)?.title}`);
 
     const keep = [...people.values()].filter((p) => !NOT_REALLY.includes(p.title)).filter((p) =>
-      mine.has(p.qid) || fromTables.has(p.qid) || (p.born ?? 0) >= MODERN || p.languages >= OLD_LANGUAGES);
+      sport === 'f1' || sport === 'ufc' || mine.has(p.qid) || fromTables.has(p.qid) || (p.born ?? 0) >= MODERN || p.languages >= OLD_LANGUAGES);
     for (const p of keep) if (!p.plays) notPlayers.add(p.qid);
     const taken = new Set<string>();
     const idFor = (p: Person): string => {
@@ -658,7 +599,7 @@ async function main(): Promise<void> {
       // The article's spelling, accents and all, where it is the name the roster uses.
       const title = nameIn(p.title);
       const name = by && normalize(by.name) !== normalize(title) ? by.name : title;
-      const other = [...new Set([title, by?.name ?? '', ...(by?.aliases ?? [])])].filter((n) => n && normalize(n) !== normalize(name));
+      const other = [...new Set([title, by?.name ?? '', ...(by?.aliases ?? []), ...(NICKNAMES[p.title] ?? [])])].filter((n) => n && normalize(n) !== normalize(name));
       const slug = id.slice(sport.length + 1);
       const cells = [name, p.languages, p.born ?? '', readsBefore.get(id) || '', other.join(';'), slug === slugify(name) ? '' : slug, sport === 'nba' && allStars.has(p.qid) ? 'A' : ''];
       return { id, qid: p.qid, row: cells.join('|').replace(/\|+$/, '') };
@@ -672,7 +613,9 @@ async function main(): Promise<void> {
   /* ---- who answers what ---- */
 
   const out: Record<string, { source: string; asOf: string; who: number[]; notes?: string[] }> = {};
-  for (const { source, asOf, found } of lists) {
+  for (const { source, asOf, found: named } of lists) {
+    const among = await source.among?.();
+    const found = among ? named.filter((f) => among.has(pages.get(f.title)?.qid ?? '')) : named;
     const answers = new Map<number, string>();
     const different = new Set<string>();
     for (const { title, note } of found) {

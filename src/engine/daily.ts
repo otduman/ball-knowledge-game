@@ -2,6 +2,8 @@ import type { Question, Theme } from '../data/daily';
 import { statFor, THEMES } from '../data/daily';
 import type { Player } from '../data/players';
 import { playerById } from '../data/players';
+import type { Sides } from '../data/sports';
+import { FIRST_SIDES, sidesOf, sportById } from '../data/sports';
 import type { SportId } from '../data/types';
 import { beats } from './crowd';
 import { fameOf } from './fame';
@@ -10,7 +12,6 @@ import { storage } from './storage';
 
 /** Picks for the whole run, spread over both sports however the player likes. */
 export const PICKS = 5;
-export const SIDES: readonly SportId[] = ['football', 'nba'];
 
 export interface Answer {
   athlete: Player;
@@ -28,6 +29,7 @@ export interface Pick {
 
 export interface Run {
   day: number;
+  sides: Sides;
   picks: readonly Pick[];
 }
 
@@ -37,7 +39,7 @@ export function themeFor(day: number): Theme {
 }
 
 export function questionFor(theme: Theme, sport: SportId): Question {
-  return sport === 'football' ? theme.football : theme.nba;
+  return theme[sport];
 }
 
 const answerCache = new Map<string, readonly Answer[]>();
@@ -66,8 +68,8 @@ export function answersTo(question: Question): readonly Answer[] {
   return list;
 }
 
-export function startRun(day: number): Run {
-  return { day, picks: [] };
+export function startRun(day: number, sides: Sides = FIRST_SIDES): Run {
+  return { day, sides, picks: [] };
 }
 
 export function picksLeft(run: Run): number {
@@ -82,8 +84,8 @@ const picksIn = (run: Run, sport: SportId) => run.picks.filter((p) => p.sport ==
 
 /** The last pick is held for a sport that has had none: both have to be played. */
 export function canPick(run: Run, sport: SportId): boolean {
-  if (isOver(run)) return false;
-  return picksLeft(run) > 1 || SIDES.every((side) => side === sport || picksIn(run, side).length > 0);
+  if (isOver(run) || !run.sides.includes(sport)) return false;
+  return picksLeft(run) > 1 || run.sides.every((side) => side === sport || picksIn(run, side).length > 0);
 }
 
 /** Null when the pick cannot be played, which costs nothing. */
@@ -96,8 +98,8 @@ export function pick(run: Run, sport: SportId, athlete: Player): Run | null {
 }
 
 export interface Score {
-  football: number;
-  nba: number;
+  /** What each side weighs, left and right. */
+  weights: readonly [number, number];
   /** The weaker sport, counted a second time. */
   bonus: number;
   /** The score: both sides added up, the weaker one twice. */
@@ -106,24 +108,22 @@ export interface Score {
 
 export function scoreOf(run: Run): Score {
   const sum = (sport: SportId) => picksIn(run, sport).reduce((n, p) => n + (p.answer?.points ?? 0), 0);
-  const football = sum('football');
-  const nba = sum('nba');
-  const bonus = Math.min(football, nba);
-  return { football, nba, bonus, total: football + nba + bonus };
+  const [left, right] = [sum(run.sides[0]), sum(run.sides[1])];
+  const bonus = Math.min(left, right);
+  return { weights: [left, right], bonus, total: left + right + bonus };
 }
 
-/** The side you did better on. The last name decides a tie. */
+/** The sport you did better in. The last name decides a tie. */
 export function strongerSide(run: Run): SportId {
-  const { football, nba } = scoreOf(run);
-  if (football === nba) return run.picks[run.picks.length - 1]?.sport ?? 'football';
-  return football > nba ? 'football' : 'nba';
+  const [left, right] = scoreOf(run).weights;
+  if (left === right) return run.picks[run.picks.length - 1]?.sport ?? run.sides[0];
+  return run.sides[left > right ? 0 : 1];
 }
 
-/** The side that counts twice as things stand. None while they weigh the same. */
-export function lighterSide(weight: Partial<Record<SportId, number>>): SportId | undefined {
-  const { football = 0, nba = 0 } = weight;
-  if (football === nba) return undefined;
-  return football < nba ? 'football' : 'nba';
+/** The side that counts twice as things stand, 0 or 1. None while they weigh the same. */
+export function lighterSide([left, right]: readonly [number, number]): 0 | 1 | undefined {
+  if (left === right) return undefined;
+  return left < right ? 0 : 1;
 }
 
 /**
@@ -157,28 +157,33 @@ export function verdictOf(score: Score): Verdict {
   return { title, line, next };
 }
 
-const ICON: Record<SportId, string> = { football: '⚽', nba: '🏀' };
 /** One for each step in rarity. */
 const TIER_MARKS = ['🟩', '🟦', '🟪', '🟨'];
 
 /** Never names an answer, so posting it cannot spoil the day. */
 export function shareText(run: Run, link: string): string {
   const score = scoreOf(run);
-  const marks = SIDES.map(
-    (sport) =>
-      `${ICON[sport]} ${score[sport]}${lighterSide(score) === sport ? ' ×2' : ''} ${picksIn(run, sport)
+  const marks = run.sides.map(
+    (sport, side) =>
+      `${sportById(sport).icon} ${score.weights[side]}${lighterSide(score.weights) === side ? ' ×2' : ''} ${picksIn(run, sport)
         .map((p) => (p.answer ? TIER_MARKS[tierOf(p.answer.points)] : '⬜'))
         .join('')}`,
   );
-  return [`Ball Knowledge No. ${run.day}: ${score.total} points, ${verdictOf(score).title}`, ...marks, link].join('\n').trim();
+  return [`Ballium No. ${run.day}: ${score.total} points, ${verdictOf(score).title}`, ...marks, link].join('\n').trim();
 }
 
 /* ---- kept in the browser ---- */
 
 const KEY = 'bk:daily:v1';
 
-/** Picks by day, as athlete ids in the order they were made. Scores are worked out again on load. */
+/**
+ * Picks by day, as athlete ids in the order they were made. Scores are worked out
+ * again on load. A day of football and the NBA is under its number alone, as all
+ * were before there were more sports; other pairs are under "364:f1+ufc".
+ */
 type Saved = Record<string, string[]>;
+
+const keyOf = (day: number, sides: Sides) => (sides.join() === FIRST_SIDES.join() ? String(day) : `${day}:${sides.join('+')}`);
 
 function readAll(): Saved {
   try {
@@ -191,15 +196,15 @@ function readAll(): Saved {
 
 export function saveRun(run: Run): void {
   try {
-    storage()?.setItem(KEY, JSON.stringify({ ...readAll(), [run.day]: run.picks.map((p) => p.athlete.id) }));
+    storage()?.setItem(KEY, JSON.stringify({ ...readAll(), [keyOf(run.day, run.sides)]: run.picks.map((p) => p.athlete.id) }));
   } catch {
     // A full quota should never cost the player their run.
   }
 }
 
-export function loadRun(day: number): Run {
-  const ids = readAll()[day];
-  let run = startRun(day);
+export function loadRun(day: number, sides: Sides = FIRST_SIDES): Run {
+  const ids = readAll()[keyOf(day, sides)];
+  let run = startRun(day, sides);
   if (!Array.isArray(ids)) return run;
   for (const id of ids) {
     const athlete = typeof id === 'string' ? playerById(id) : undefined;
@@ -209,7 +214,31 @@ export function loadRun(day: number): Run {
   return run;
 }
 
-/** The days finished so far. */
+/** The days finished so far, with any two sports. */
 export function daysPlayed(): number[] {
-  return Object.keys(readAll()).map(Number).filter((day) => day > 0 && isOver(loadRun(day)));
+  const days = Object.keys(readAll()).flatMap((key) => {
+    const [day, pair] = key.split(':');
+    const sides = pair ? sidesOf(pair.split('+')) : FIRST_SIDES;
+    return Number(day) > 0 && sides && isOver(loadRun(Number(day), sides)) ? [Number(day)] : [];
+  });
+  return [...new Set(days)];
+}
+
+const SIDES_KEY = 'bk:sides:v1';
+
+/** The two sports last played, for next time. Null until some have been chosen. */
+export function chosenSides(): Sides | null {
+  try {
+    return sidesOf((storage()?.getItem(SIDES_KEY) ?? '').split('+'));
+  } catch {
+    return null;
+  }
+}
+
+export function chooseSides(sides: Sides): void {
+  try {
+    storage()?.setItem(SIDES_KEY, sides.join('+'));
+  } catch {
+    // They will be asked again, that is all.
+  }
 }

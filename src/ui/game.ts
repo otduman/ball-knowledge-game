@@ -2,13 +2,16 @@ import type { Question } from '../data/daily';
 import { THEMES } from '../data/daily';
 import type { Player } from '../data/players';
 import { PLAYERS } from '../data/players';
-import { sportById } from '../data/sports';
+import type { Sides } from '../data/sports';
+import { FIRST_SIDES, otherSides, sidesOf, sportById, SPORTS } from '../data/sports';
 import type { SportId } from '../data/types';
 import { dayNumber, streak, untilNext } from '../engine/calendar';
 import type { Run } from '../engine/daily';
 import {
   answersTo,
   canPick,
+  chooseSides,
+  chosenSides,
   daysPlayed,
   isOver,
   lighterSide,
@@ -19,7 +22,6 @@ import {
   saveRun,
   scoreOf,
   shareText,
-  SIDES,
   startRun,
   strongerSide,
   themeFor,
@@ -72,7 +74,7 @@ function countUp(node: HTMLElement, from: number, to: number, ms: number): void 
 }
 
 /** A round dab of paint with an icon on it and a word underneath. */
-function dab(icon: 'share' | 'list' | 'next', text: string, act: (label: HTMLElement) => void): HTMLButtonElement {
+function dab(icon: 'share' | 'list' | 'next' | 'swap', text: string, act: (label: HTMLElement) => void): HTMLButtonElement {
   const label = el('span', { text });
   const node = el('button', { className: 'dab', attrs: { type: 'button' } }, [
     el('i', { className: icon, attrs: { style: `background-image:url(${paint('dab_paper')})` } }),
@@ -89,7 +91,7 @@ class Game {
   private run: Run;
   private ended = false;
   /** What each side weighs on the page, which waits for the ball to land. */
-  private totals: Partial<Record<SportId, number>> = {};
+  private totals: [number, number] = [0, 0];
   private endTimer: number | undefined;
 
   constructor(
@@ -115,17 +117,22 @@ class Game {
     byId('answers').addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.closeAnswers();
     });
-    this.begin(practice ? startRun(day) : loadRun(day));
+    byId('change').addEventListener('click', () => this.openSports());
     window.setInterval(() => this.tick(), 30_000);
   }
 
-  private begin(run: Run): void {
+  /** Opens today's page, or a practice theme, with these two sports. */
+  async open(sides: Sides): Promise<void> {
+    await this.begin(this.practice ? startRun(this.day, sides) : loadRun(this.day, sides));
+  }
+
+  private async begin(run: Run): Promise<void> {
     window.clearTimeout(this.endTimer);
+    await this.scale.use(run.sides);
     this.run = run;
     this.day = run.day;
     this.ended = isOver(run);
-    this.totals = {};
-    for (const { sport } of run.picks) this.totals[sport] = scoreOf(run)[sport];
+    this.totals = [...scoreOf(run).weights];
     this.scale.fill(run.picks.map((p) => ({ sport: p.sport, points: p.answer?.points ?? 0 })));
     this.render();
   }
@@ -138,31 +145,32 @@ class Game {
 
   private render(): void {
     byId('stage').classList.toggle('ended', this.ended);
-    byId('brand').textContent = this.practice ? 'Ball Knowledge · Practice' : `Ball Knowledge · No. ${this.day}`;
+    byId('brand').textContent = this.practice ? 'Ballium · Practice' : `Ballium · No. ${this.day}`;
+    // Once a day is finished, a new pair could be asked something already answered.
+    byId('change').hidden = this.ended || this.run.picks.length > 0 || (!this.practice && daysPlayed().includes(this.day));
     if (this.ended) return this.renderEnd();
 
     byId('scale').setAttribute('aria-label', 'A painted balance scale. It tips toward the sport you have named rarer players for.');
     byId('title').textContent = themeFor(this.day).title;
     byId('line').textContent = 'Go for rare names. The lighter side scores ×2.';
-    this.play.replaceChildren(el('div', { className: 'sides' }, SIDES.map((sport) => this.side(sport))), this.foot());
+    this.play.replaceChildren(el('div', { className: 'sides' }, this.run.sides.map((sport, at) => this.side(sport, at))), this.foot());
   }
 
-  private side(sport: SportId): HTMLElement {
+  private side(sport: SportId, at: number): HTMLElement {
     const question = this.question(sport);
-    const total = this.totals[sport];
     const button = el(
       'button',
       {
-        className: `side ${sport}`,
+        className: `side ${at ? 'right' : 'left'}`,
         attrs: { type: 'button', 'data-sport': sport, 'aria-label': `Name a player for ${sportById(sport).label}: ${question.ask}` },
       },
       [
-        this.named(sport),
+        this.named(sport, at),
         el('span', { className: 'question', text: question.short }),
         el('span', { className: 'add' }, [
           el('span', { className: 'plus', attrs: { style: `background-image:url(${paint(`dab_${sport}`)})` } }),
-          el('span', { className: 'total', text: total === undefined ? '' : String(total) }),
-          this.twice(sport, this.totals),
+          el('span', { className: 'total', text: this.run.picks.some((p) => p.sport === sport) ? String(this.totals[at]) : '' }),
+          this.twice(at, this.totals),
         ]),
       ],
     );
@@ -176,29 +184,29 @@ class Game {
   }
 
   /** Marks the lighter side, whose points count twice. It moves as the scale tips. */
-  private twice(sport: SportId, weight: Partial<Record<SportId, number>>): HTMLElement {
+  private twice(at: number, weights: readonly [number, number]): HTMLElement {
     const mark = el('span', { className: 'twice', text: '×2' });
-    mark.hidden = lighterSide(weight) !== sport;
+    mark.hidden = lighterSide(weights) !== at;
     return mark;
   }
 
   /** The names so far, each with its points. */
-  private named(sport: SportId): HTMLElement {
+  private named(sport: SportId, at: number): HTMLElement {
     const list = this.run.picks.filter((p) => p.sport === sport);
     return el('span', { className: 'names' }, list.map(({ athlete, answer }) => {
       const name = shortName(athlete.name);
       if (!answer) return el('span', { className: 'wrong', text: name });
       const points = el('b', { text: String(answer.points) });
-      return el('span', { className: answer.points >= SUPER_RARE ? 'rarest' : '' }, sport === 'nba' ? [points, name] : [name, points]);
+      return el('span', { className: answer.points >= SUPER_RARE ? 'rarest' : '' }, at ? [points, name] : [name, points]);
     }));
   }
 
   private foot(): HTMLElement {
     const made = this.run.picks;
-    const shut = SIDES.find((sport) => !canPick(this.run, sport));
+    const open = this.run.sides.filter((sport) => canPick(this.run, sport));
     let hint = '';
     if (made.length === 0) hint = 'Press a plus to name a player';
-    else if (shut && !isOver(this.run)) hint = `Your last name has to be ${shut === 'football' ? 'an NBA player' : 'a footballer'}`;
+    else if (open.length === 1) hint = `Your last name has to be ${sportById(open[0] as SportId).one}`;
     if (hint) return el('p', { className: 'foot', text: hint });
 
     const dots = Array.from({ length: PICKS }, (_, i) => {
@@ -220,7 +228,7 @@ class Game {
     byId('said').textContent = points ? `${shotFor(sport, points)}! ${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
     this.render();
     window.setTimeout(() => {
-      if (this.run.day === next.day) this.scale.drop(sport, points);
+      if (this.run === next) this.scale.drop(sport, points);
     }, DROP_MS);
     if (!isOver(next)) return;
     if (!this.practice) count('finished');
@@ -234,15 +242,13 @@ class Game {
   }
 
   private landed(sport: SportId): void {
-    const from = this.totals[sport] ?? 0;
-    const to = scoreOf(this.run)[sport];
-    this.totals[sport] = to;
-    const node = this.play.querySelector<HTMLElement>(`.side.${sport} .total`);
+    const at = this.run.sides[0] === sport ? 0 : 1;
+    const from = this.totals[at];
+    const to = scoreOf(this.run).weights[at];
+    this.totals[at] = to;
+    const node = this.play.querySelector<HTMLElement>(`.side[data-sport="${sport}"] .total`);
     if (node) countUp(node, from, to, 500);
-    for (const side of SIDES) {
-      const mark = this.play.querySelector<HTMLElement>(`.side.${side} .twice`);
-      if (mark) mark.hidden = lighterSide(this.totals) !== side;
-    }
+    this.play.querySelectorAll<HTMLElement>('.side .twice').forEach((mark, i) => (mark.hidden = lighterSide(this.totals) !== i));
   }
 
   /* ---- the end ---- */
@@ -255,10 +261,11 @@ class Game {
     this.scale.rank(score.total, strongerSide(this.run));
     byId('scale').setAttribute('aria-label', `A painted hill of a hundred players, by estimate, from Bench to GOAT. You are at ${score.total} points: ${verdict.title}.`);
 
-    const sum = (sport: SportId) => {
-      const node = el('div', { className: `sum ${sport}` }, [
-        this.named(sport),
-        el('div', { className: 'weight' }, [el('strong', { text: String(score[sport]) }), this.twice(sport, score)]),
+    const sum = (at: 0 | 1) => {
+      const sport = this.run.sides[at];
+      const node = el('div', { className: `sum ${at ? 'right' : 'left'}` }, [
+        this.named(sport, at),
+        el('div', { className: 'weight' }, [el('strong', { text: String(score.weights[at]) }), this.twice(at, score.weights)]),
         el('span', { text: sportById(sport).label }),
       ]);
       node.style.setProperty('--colour', COLOUR[sport]);
@@ -266,20 +273,21 @@ class Game {
     };
     this.play.replaceChildren(
       el('div', { className: 'sums' }, [
-        sum('football'),
+        sum(0),
         el('div', { className: 'score' }, [
           el('strong', { text: String(score.total) }),
           el('span', { text: 'points' }),
         ]),
-        sum('nba'),
+        sum(1),
       ]),
       el('p', { className: 'advice', text: verdict.next }),
       el('div', { className: 'actions' }, [
         dab('share', 'Share', (label) => void this.share(label)),
         dab('list', 'Answers', () => this.openAnswers()),
         this.practice
-          ? dab('next', 'Next', () => this.begin(startRun((this.day % THEMES.length) + 1)))
-          : el('p', { className: 'next' }),
+          ? dab('next', 'Next', () => void this.begin(startRun((this.day % THEMES.length) + 1, this.run.sides)))
+          : dab('swap', 'Other two', () => void this.begin(loadRun(this.day, otherSides(this.run.sides)))),
+        ...(this.practice ? [] : [el('p', { className: 'next' })]),
       ]),
     );
     this.tick();
@@ -315,7 +323,7 @@ class Game {
 
   private openAnswers(): void {
     const mine = new Set(this.run.picks.map((p) => p.athlete.id));
-    byId('lists').replaceChildren(...SIDES.map((sport) => {
+    byId('lists').replaceChildren(...this.run.sides.map((sport) => {
       const all = answersTo(this.question(sport));
       // A thousand Arsenal players is not a page anyone reads. Yours are always on it.
       const shown = all.length <= MOST_LISTED ? all : all.filter((a, i) => i < MOST_LISTED || mine.has(a.athlete.id));
@@ -338,6 +346,35 @@ class Game {
     byId('game').inert = true;
   }
 
+  /** Two taps, two sports: the second one starts the game. */
+  openSports(): void {
+    const page = byId('sports');
+    const chosen = new Set<SportId>();
+    byId('sport-list').replaceChildren(...SPORTS.map(({ id, label }) => {
+      const button = el('button', { attrs: { type: 'button', 'aria-pressed': 'false' } }, [
+        el('img', { attrs: { src: paint(`ball_${id}0_0`), alt: '' } }),
+        el('span', { text: label }),
+      ]);
+      button.style.setProperty('--colour', COLOUR[id]);
+      button.addEventListener('click', () => {
+        if (chosen.size > 1) return;
+        if (!chosen.delete(id)) chosen.add(id);
+        button.setAttribute('aria-pressed', String(chosen.has(id)));
+        const sides = sidesOf([...chosen]);
+        if (!sides) return;
+        if (!this.practice) chooseSides(sides);
+        void this.open(sides).then(() => {
+          page.hidden = true;
+          byId('game').inert = false;
+        });
+      });
+      return button;
+    }));
+    page.hidden = false;
+    byId('game').inert = true;
+    byId('sport-list').querySelector('button')?.focus({ preventScroll: true });
+  }
+
   private closeAnswers(): void {
     byId('answers').hidden = true;
     byId('game').inert = false;
@@ -347,18 +384,29 @@ class Game {
 
 export interface StartOptions {
   now?: Date;
-  /** `?try=3` plays a theme for practice: nothing is saved or counted. */
+  /** `?try=3` plays a theme for practice: nothing is saved or counted. `?try=3&sports=f1+ufc` picks the sports. */
   query?: string;
   /** Called when the search closes, since the window may have changed under it. */
   onTyped?: () => void;
 }
 
-export function start(scale: Weighing, options: StartOptions = {}): void {
+/** The two sports to open with. Not `sure` for somebody new, who is asked first. */
+export function openingSides(query = window.location.search): { sides: Sides; sure: boolean } {
+  // A plus in an address is a space.
+  const asked = sidesOf((new URLSearchParams(query).get('sports') ?? '').split(/[ +]/));
+  const sides = asked ?? chosenSides();
+  return { sides: sides ?? FIRST_SIDES, sure: sides !== null || daysPlayed().length > 0 };
+}
+
+export async function start(scale: Weighing, options: StartOptions = {}): Promise<void> {
   const { now = new Date(), query = window.location.search, onTyped = () => {} } = options;
   const wanted = Number(new URLSearchParams(query).get('try'));
   const practice = Number.isInteger(wanted) && wanted >= 1 && wanted <= THEMES.length;
   const today = dayNumber(now);
   count('/');
   if (daysPlayed().some((day) => day < today)) count('came back another day');
-  new Game(scale, practice ? wanted : today, practice, onTyped);
+  const { sides, sure } = openingSides(query);
+  const game = new Game(scale, practice ? wanted : today, practice, onTyped);
+  await game.open(sides);
+  if (!sure && !practice) game.openSports();
 }

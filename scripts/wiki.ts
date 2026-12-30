@@ -19,6 +19,15 @@ const ATTEMPTS = 8;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 let lastRequest = 0;
 
+/** Wikidata sometimes stops sending in the middle of a long answer. */
+function parsed<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
 /** Throws when every attempt fails: a silently dropped batch looks like missing data. */
 export async function getJson<T>(url: string, { fresh = false } = {}): Promise<T> {
   const file = resolve(CACHE, `${createHash('sha1').update(url).digest('hex')}.json`);
@@ -33,8 +42,8 @@ export async function getJson<T>(url: string, { fresh = false } = {}): Promise<T
     }).catch(() => null);
     if (res?.ok) {
       const text = await res.text();
-      const data = JSON.parse(text) as T & { error?: { info: string } };
-      if (!data.error) {
+      const data = parsed<T & { error?: { info: string } }>(text);
+      if (data && !data.error) {
         if (!fresh) {
           mkdirSync(CACHE, { recursive: true });
           writeFileSync(file, text, 'utf8');
@@ -42,7 +51,7 @@ export async function getJson<T>(url: string, { fresh = false } = {}): Promise<T
         return data;
       }
       // "Search is currently too busy" arrives as a 200 with an error inside.
-      status = data.error.info;
+      status = data?.error?.info ?? 'cut off halfway';
     } else {
       status = `HTTP ${res?.status ?? 'error'}`;
     }

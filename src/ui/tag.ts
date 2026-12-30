@@ -8,7 +8,9 @@ export const GOLD = '#f0c766';
 /** Harder and harder shots, for rarer and rarer names. */
 const SHOTS: Record<SportId, readonly [string, string, string]> = {
   football: ['Tap-in', 'Volley', 'Screamer'],
-  nba: ['Layup', 'Jumper', 'Buzzer-beater'],
+  nba: ['Free throw', 'Jumper', 'Dagger'],
+  f1: ['On the grid', 'Fastest lap', 'Pole position'],
+  ufc: ['Jab', 'Takedown', 'Knockout'],
 };
 
 /** What the page calls a name worth this much. */

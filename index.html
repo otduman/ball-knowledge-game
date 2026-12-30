@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A daily trivia game for football and NBA fans. Name five players. The rarer the name, the more it weighs. Keep the scale balanced.">
+<meta name="description" content="A daily trivia game for football, NBA, F1 and UFC fans. Pick two sports and name five players. The rarer the name, the more it weighs. Keep the scale balanced.">
 <meta name="theme-color" content="#0b0c0d">
-<title>Ball Knowledge</title>
+<title>Ballium</title>
 <!-- The site's address. Shared results link to the canonical one; change all three if it moves. -->
 <link rel="canonical" href="https://otduman.github.io/ball-knowledge-game/">
 <meta property="og:url" content="https://otduman.github.io/ball-knowledge-game/">
@@ -14,8 +14,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A painted balance scale with footballs in one bowl and basketballs in the other">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Ball Knowledge">
-<meta property="og:description" content="Five names, football and the NBA, one scale. A new theme every day.">
+<meta property="og:title" content="Ballium">
+<meta property="og:description" content="Two of your sports, five names, one scale. A new theme every day.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/webp" href="/src/paint/ball_nba0_0.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,11 +31,18 @@
   <main id="game">
     <header>
       <p id="brand"></p>
+      <button id="change" type="button" hidden>Change sports</button>
       <h1 id="title"></h1>
       <p id="line"></p>
     </header>
     <div id="play"></div>
   </main>
+
+  <div id="sports" role="dialog" aria-modal="true" aria-labelledby="sports-title" hidden>
+    <h2 id="sports-title">Pick two sports</h2>
+    <p>Both go on the scale. You can play the other two after.</p>
+    <div id="sport-list"></div>
+  </div>
 
   <div id="typing" role="dialog" aria-modal="true" aria-labelledby="ask" hidden>
     <h2 id="ask"></h2>

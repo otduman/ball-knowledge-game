@@ -5,8 +5,10 @@ repaints every render as oil paint, bristle by bristle, and paints the grounds a
 
 ```bash
 blender -b --factory-startup -P pieces.py     # renders to ref/ (not in git)
+blender -b --factory-startup -P pieces.py -- only=f1+ufc   # just those sports
 python paint.py                               # everything -> ../src/paint
 python paint.py bg                            # or only: pieces, bg, buttons
+python paint.py f1 ufc                        # or only those sports
 ```
 
 Made with Blender 5.2 and Python 3.12 (numpy, opencv-python, Pillow).

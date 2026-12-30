@@ -1,8 +1,8 @@
-# Ball Knowledge
+# Ballium
 
-A daily trivia game for people who follow more than one sport. One theme a day,
-asked of football and the NBA. You have five names to share between them, and
-each one drops a ball into that sport's side of a painted scale. The rarer the
+A daily trivia game for people who follow more than one sport. Pick two of football,
+the NBA, F1 and the UFC. There is one theme a day, asked of both. You have five names to
+share between them, and each one drops a ball into that sport's side of a painted scale. The rarer the
 name, the heavier the ball. The lighter side counts twice, so the best score
 comes from rare names on both sides.
 
@@ -15,7 +15,8 @@ npm test
 npm run build      # typecheck, then bundle to dist/
 ```
 
-`?try=1` to `?try=21` plays any theme for practice. Nothing is saved or counted.
+`?try=1` to `?try=42` plays any theme for practice, and `?try=3&sports=f1+ufc` with those
+two sports. Nothing is saved or counted.
 
 The build is a static site with no backend. Runs and streaks are kept in the
 player's own browser.
@@ -52,13 +53,15 @@ Vitest 4 become available.
 
 They live in [src/engine/daily.ts](src/engine/daily.ts).
 
+- Any two of the four sports, chosen before the first name. Your last pair is remembered.
+  The other two can be played the same day, as a run of their own.
 - Five names, at least one in each sport. A wrong name uses one up and weighs nothing.
 - A right name is worth 10 to 100, by how well known it is among the right answers
   to the same question: the best known is 10, the least known 100. On a list of hundreds,
   such as everyone who played for Arsenal, points climb quickly for the first names and
   reach 100 at the 200th best known, so a long list pays a fan about as well as a short one.
-- Every right name gets a paper tag, named after harder and harder shots: Tap-in or Layup
-  (under 40), Volley or Jumper (40), Screamer or Buzzer-beater (70, the wall floods with the
+- Every right name gets a paper tag, named after harder and harder shots: Tap-in or Free throw
+  (under 40), Volley or Jumper (40), Screamer or Dagger (70, the wall floods with the
   sport's colour) and You know ball (95, the page goes dark, the ball falls burning and the
   whole wall turns gold). See [src/ui/tag.ts](src/ui/tag.ts) and
   [src/ui/fanfare.ts](src/ui/fanfare.ts). In a shared result they are 🟩 🟦 🟪 🟨. Nobody who
@@ -71,6 +74,8 @@ They live in [src/engine/daily.ts](src/engine/daily.ts).
 - A new theme starts at midnight UTC. They come round in the order they are listed in
   [src/data/daily.ts](src/data/daily.ts), 42 of them, so six weeks pass before a repeat.
   Adding one changes which theme falls on which day, today included.
+- F1 and the UFC have about thirty questions each, so some serve two themes, always two
+  weeks apart or more. `tests/daily.test.ts` checks that.
 
 ### How well known a name is
 
@@ -105,19 +110,25 @@ or twice. Then add a few known names to "get the well-known facts right" in
 [tests/daily.test.ts](tests/daily.test.ts).
 
 Wikipedia's club categories include some players who never left the academy, such as
-Ryan Giggs at Man City. The well-known ones are listed in `ACADEMY_ONLY` in the script.
+Ryan Giggs at Man City. The well-known ones are listed in `NEVER_PLAYED` in the script,
+and the few that Wikipedia misses in `PLAYED`. `scripts/check-clubs.ts` finds candidates for
+both, by comparing with Wikidata and with the players' own career tables.
+
+F1 is read by [read-f1.ts](scripts/read-f1.ts) and the UFC by [read-ufc.ts](scripts/read-ufc.ts).
+An F1 driver counts once he has started a race, so test drivers do not. Indianapolis 500
+drivers of 1950 to 1960 do, because the race was part of the championship.
 
 A question needs 20 answers or more, and enough of them famous. Lists that are mostly
 obscure names, such as World Cup red cards, pay well-known answers next to nothing.
 
 **Every month or two**, delete `.cache/wiki` and run both again, for new results,
-transfers and reads. Nothing updates by itself. The first takes about an hour from
-nothing and the second about
-half an hour, because Wikimedia allows ten requests a minute. Saved runs keep working: ids do not change.
+transfers and reads. Nothing updates by itself. The first takes about an hour and a half
+from nothing and the second about half an hour, because Wikimedia allows ten requests a minute. Saved runs keep working: ids do not change.
 
 ## The players
 
-The search box knows everybody who has played in the NBA, everybody who has played in
+The search box knows everybody who has started an F1 race, everybody with an article who
+has fought in the UFC, everybody who has played in the NBA, everybody who has played in
 the Premier League or for the ten football clubs that are asked about, and every male
 footballer with an article in 25 languages. Players born before 1950 need 8 languages,
 unless a table names them.

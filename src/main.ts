@@ -1,5 +1,5 @@
 import { prepareSearch } from './engine/search';
-import { start } from './ui/game';
+import { openingSides, start } from './ui/game';
 import { layoutFor } from './ui/layout';
 import { byId } from './ui/dom';
 import { Scale } from './ui/scale';
@@ -23,8 +23,9 @@ async function fit(): Promise<void> {
 }
 
 async function open(): Promise<void> {
+  await scale.use(openingSides().sides);
   await Promise.all([fit(), document.fonts.load("40px 'League Gothic'").catch(() => {})]);
-  start(scale, { onTyped: () => void fit() });
+  await start(scale, { onTyped: () => void fit() });
   window.addEventListener('resize', () => void fit());
   byId('wait').remove();
   // By the time a plus is pressed, the names are ready.

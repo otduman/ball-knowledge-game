@@ -3,14 +3,16 @@ import type { Question } from '../src/data/daily';
 import { sourceOf, statFor, THEMES } from '../src/data/daily';
 import type { Player } from '../src/data/players';
 import { PLAYERS } from '../src/data/players';
+import type { Sides } from '../src/data/sports';
+import { otherSides, SPORTS, sidesOf } from '../src/data/sports';
 import type { SportId } from '../src/data/types';
-import { answersTo, canPick, isOver, pick, picksLeft, scoreOf, shareText, startRun, strongerSide, themeFor, verdictOf } from '../src/engine/daily';
+import { answersTo, canPick, isOver, lighterSide, pick, picksLeft, scoreOf, shareText, startRun, strongerSide, themeFor, verdictOf } from '../src/engine/daily';
 import { beats, CROWD } from '../src/engine/crowd';
 import type { Run } from '../src/engine/daily';
 import { isFamous } from '../src/engine/fame';
 import { searchPlayers } from '../src/engine/search';
 
-const QUESTIONS: Question[] = THEMES.flatMap((t) => [t.football, t.nba]);
+const QUESTIONS: Question[] = [...new Map(THEMES.flatMap((t) => SPORTS.map(({ id }) => t[id])).map((q) => [q.id, q])).values()];
 const theme = themeFor(1);
 const right = (sport: SportId, at: number): Player =>
   (answersTo(theme[sport]).at(at) as { athlete: Player }).athlete;
@@ -34,7 +36,8 @@ describe('the questions', () => {
 
   it('can each be answered by a casual fan', () => {
     for (const q of QUESTIONS) {
-      expect(answersTo(q).filter((a) => isFamous(a.athlete)).length, q.id).toBeGreaterThanOrEqual(5);
+      // Four is the most anybody can name for one sport in a day.
+      expect(answersTo(q).filter((a) => isFamous(a.athlete)).length, q.id).toBeGreaterThanOrEqual(4);
     }
   });
 
@@ -70,6 +73,17 @@ describe('the questions', () => {
     expect(new Set(THEMES.map((t) => t.title)).size).toBe(THEMES.length);
   });
 
+  it('come back no sooner than two weeks', () => {
+    for (const { id: sport } of SPORTS) {
+      THEMES.forEach((t, i) => {
+        for (let days = 1; days < 14; days++) {
+          const later = THEMES[(i + days) % THEMES.length] as (typeof THEMES)[number];
+          expect(later[sport].id, `${t.title} and ${later.title}`).not.toBe(t[sport].id);
+        }
+      });
+    }
+  });
+
   it('get the well-known facts right', () => {
     const answers = (id: string) => {
       const names = new Set(statFor(QUESTIONS.find((q) => q.id === id) as Question).map((a) => a.player.name));
@@ -91,6 +105,23 @@ describe('the questions', () => {
       ['nbaboss', ['Steve Kerr', 'Jason Kidd', 'Larry Bird'], ['LeBron James']],
       ['oneclub', ['Paolo Maldini', 'Francesco Totti', 'Ryan Giggs'], ['Cristiano Ronaldo', 'Steven Gerrard']],
       ['oneteam', ['Kobe Bryant', 'Tim Duncan', 'Dirk Nowitzki'], ['LeBron James', 'Michael Jordan']],
+      ['f1champ', ['Ayrton Senna', 'Michael Schumacher', 'Max Verstappen', 'Lando Norris'], ['Stirling Moss', 'Charles Leclerc']],
+      ['f1nowin', ['Nick Heidfeld', 'Romain Grosjean', 'Nico Hülkenberg'], ['Lewis Hamilton', 'Pierre Gasly', 'Robert Kubica']],
+      ['f1chaser', ['Nico Hülkenberg', 'Martin Brundle', 'Kevin Magnussen'], ['Mark Webber', 'Lewis Hamilton']],
+      ['f1two', ['Lewis Hamilton', 'Alain Prost', 'Carlos Sainz Jr.', 'Mark Webber'], ['Charles Leclerc', 'Max Verstappen']],
+      ['f1lemans', ['Fernando Alonso', 'Nico Hülkenberg', 'Graham Hill'], ['Michael Schumacher', 'Mark Webber']],
+      ['f1family', ['Max Verstappen', 'Nico Rosberg', 'Ralf Schumacher', 'Damon Hill'], ['Lewis Hamilton', 'Fernando Alonso']],
+      ['f1monaco', ['Ayrton Senna', 'Charles Leclerc', 'Olivier Panis'], ['Jim Clark', 'Felipe Massa']],
+      ['at-ferrari', ['Michael Schumacher', 'Lewis Hamilton', 'Nigel Mansell'], ['Ayrton Senna', 'Max Verstappen']],
+      ['f1far', ['Oscar Piastri', 'Yuki Tsunoda', 'Bruce McLaren', 'Jody Scheckter'], ['Lewis Hamilton', 'Ayrton Senna']],
+      ['ufcchamp', ['Conor McGregor', 'Ronda Rousey', 'Khabib Nurmagomedov'], ['Nate Diaz', 'Donald Cerrone']],
+      ['ufcdefend', ['Anderson Silva', 'Jon Jones', 'Demetrious Johnson'], ['Conor McGregor', 'Holly Holm']],
+      ['ufctuf', ['Forrest Griffin', 'Michael Bisping', 'Nate Diaz'], ['Conor McGregor', 'Stephan Bonnar']],
+      ['ufclost', ['Donald Cerrone', 'Nate Diaz', 'Conor McGregor'], ['Khabib Nurmagomedov']],
+      ['ufcelse', ['Anthony Pettis', 'Eddie Alvarez', 'Ronda Rousey', 'Dan Henderson'], ['Conor McGregor', 'Israel Adesanya']],
+      ['ufcolympic', ['Ronda Rousey', 'Daniel Cormier', 'Henry Cejudo'], ['Jon Jones', 'Conor McGregor']],
+      ['ufcafrica', ['Francis Ngannou', 'Israel Adesanya', 'Kamaru Usman'], ['Jon Jones', 'Anderson Silva']],
+      ['ufcwrestler', ['Brock Lesnar', 'Ken Shamrock', 'CM Punk'], ['Conor McGregor', 'Georges St-Pierre']],
     ];
     for (const [id, yes, no] of facts) {
       const has = answers(id);
@@ -136,17 +167,19 @@ describe('a run', () => {
     );
     const nba = (lists.nba.at(-1)?.points ?? 0) + (lists.nba.at(-2)?.points ?? 0);
     const score = scoreOf(run);
+    const [football, basketball] = score.weights;
     expect(isOver(run)).toBe(true);
-    expect(score.nba).toBe(nba);
-    expect(score.bonus).toBe(Math.min(score.football, score.nba));
-    expect(score.total).toBe(score.football + 2 * score.nba);
+    expect(basketball).toBe(nba);
+    expect(score.bonus).toBe(Math.min(football, basketball));
+    expect(lighterSide(score.weights)).toBe(1);
+    expect(score.total).toBe(football + 2 * basketball);
     expect(verdictOf(score).title).toBe('GOAT');
   });
 
   it('names the level, the way up and where that puts you', () => {
     const verdict = (football: number, nba: number) => {
       const bonus = Math.min(football, nba);
-      return verdictOf({ football, nba, bonus, total: football + nba + bonus });
+      return verdictOf({ weights: [football, nba], bonus, total: football + nba + bonus });
     };
     expect(verdict(0, 0)).toEqual({ title: 'Bench', line: 'Everyone starts somewhere.', next: '100 more for Starter' });
     expect(verdict(33, 33).title).toBe('Bench');
@@ -163,6 +196,25 @@ describe('a run', () => {
     expect(strongerSide(play([...name('football', rare)], [...name('nba', obvious)]))).toBe('football');
     expect(strongerSide(play([...name('football', obvious)], [...name('nba', rare)]))).toBe('nba');
     expect(strongerSide(play([...name('football', obvious)], [...name('nba', obvious)]))).toBe('nba');
+  });
+
+  it('can weigh any two of the sports, and no others', () => {
+    const pairs = SPORTS.flatMap((a, i) => SPORTS.slice(i + 1).map((b) => [b.id, a.id]));
+    expect(pairs).toHaveLength(6);
+    for (const pair of pairs) {
+      const sides = sidesOf(pair) as Sides;
+      // Whichever way round they were chosen, a pair is always the same pair.
+      expect([...sides].reverse()).toEqual(pair);
+      const [left, right] = sides.map((sport) => answersTo(themeFor(1)[sport])[0]?.athlete as Player) as [Player, Player];
+      const run = [left, right].reduce<Run>((r, athlete) => pick(r, athlete.sport, athlete) as Run, startRun(1, sides));
+      expect(scoreOf(run)).toEqual({ weights: [10, 10], bonus: 10, total: 30 });
+      const stranger = answersTo(themeFor(1)[otherSides(sides)[0]])[0]?.athlete as Player;
+      expect(pick(run, stranger.sport, stranger)).toBeNull();
+    }
+    expect(sidesOf(['f1'])).toBeNull();
+    expect(sidesOf(['f1', 'f1'])).toBeNull();
+    expect(sidesOf(['f1', 'golf'])).toBeNull();
+    expect(sidesOf(['f1', 'nba', 'ufc'])).toBeNull();
   });
 
   it('has a crowd of a hundred, in order', () => {
