@@ -28,6 +28,8 @@ ul { list-style: none; }
 h1, h2, h3, .question { font-family: var(--poster); text-transform: uppercase; text-wrap: balance; }
 button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
+/* A whole screen takes the focus as it opens, for the keyboard and screen readers. */
+[role='dialog']:focus { outline: 0; }
 
 #stage { position: absolute; inset: 0 auto auto 0; overflow: hidden; transform-origin: 0 0; }
 #scale { position: absolute; inset: 0; width: 100%; height: 100%; }

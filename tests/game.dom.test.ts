@@ -273,6 +273,8 @@ describe('the game on the page', () => {
     expect(text('#home-sports')).toBe('FootballNBA');
     expect(homeButtons()).toEqual(['Sports', 'Play']);
     expect(scale.posed).toBe(true);
+    // No button is picked out before anything is touched.
+    expect(document.activeElement).toBe($('#home'));
     $('#home .main')?.click();
     expect(scale.posed).toBe(false);
     expect($('#home')?.hidden).toBe(true);

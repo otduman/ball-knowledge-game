@@ -517,7 +517,8 @@ class Game {
     byId('home').hidden = false;
     byId('game').inert = true;
     byId('game').classList.remove('entering');
-    main.focus({ preventScroll: true });
+    // The screen and not its button, which browsers would outline before anything is touched.
+    byId('home').focus({ preventScroll: true });
   }
 
   /** Other sports, until a name is given. After a game, the two that were not on the scale. */
@@ -577,7 +578,7 @@ class Game {
     byId('invite-play').replaceChildren(play);
     page.hidden = false;
     byId('game').inert = true;
-    play.focus({ preventScroll: true });
+    page.focus({ preventScroll: true });
   }
 
   /** Two taps, two sports: the second one starts the game. */
@@ -617,7 +618,7 @@ class Game {
     }));
     page.hidden = false;
     byId('game').inert = true;
-    byId('sport-list').querySelector('button')?.focus({ preventScroll: true });
+    page.focus({ preventScroll: true });
   }
 
   private closeAnswers(): void {
