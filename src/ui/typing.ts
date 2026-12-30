@@ -57,9 +57,9 @@ export class Typing {
     this.clock.start(sport);
   }
 
-  /** A full clock for the next name. */
-  nextName(): void {
-    this.clock.reset();
+  /** A fresh clock for the next name, after this many. */
+  nextName(made: number): void {
+    this.clock.reset(made);
   }
 
   /** Says so where the name would have been, and then the name is lost. */

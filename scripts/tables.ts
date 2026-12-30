@@ -103,6 +103,9 @@ export interface Group {
 
 export interface Revision { timestamp: string; slots: { main: { content: string } } }
 
+/** Everybody a table of an article names, one to a row, by article title. */
+export const rowNames = (text: string): string[] => rowsOf(text).flatMap((row) => person(row) ?? []);
+
 export async function article(title: string): Promise<{ text: string; asOf: string }> {
   const data = await getJson<{ query: { pages: Array<{ missing?: boolean; revisions?: Revision[] }> } }>(
     'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1' +

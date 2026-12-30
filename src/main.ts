@@ -20,6 +20,10 @@ async function fit(): Promise<void> {
   stage.style.width = `${page.width}px`;
   stage.style.height = `${page.height}px`;
   stage.style.transform = `scale(${page.zoom})`;
+  // Where the painted scale is, for the words that go with it.
+  stage.style.setProperty('--size', String(page.size));
+  stage.style.setProperty('--left', `${page.left}px`);
+  stage.style.setProperty('--top', `${page.top}px`);
   await scale.show(page);
 }
 

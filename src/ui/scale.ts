@@ -23,6 +23,10 @@ export interface Weighing {
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void;
   /** The run is over: the scale makes way for the hill, with you on it and a friend to compare with. `fill` brings the scale back. */
   rank(you: Standing, friend: Standing | null): void;
+  /** One ball at rest in each bowl, for the first screen. */
+  pose(): void;
+  /** Whatever is in the bowls hops out of them. */
+  clear(): void;
   /** Called when a ball lands. */
   onLand: (sport: SportId, points: number) => void;
 }
@@ -82,6 +86,9 @@ const REPAINT = 0.11;
 const REPAINT_AT_REST = 0.34;
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/** How far these weights pull everything to the right, -1 to 1. */
+export const leanOf = ([left, right]: readonly [number, number]) => clamp((right - left) / FULL_TIP, -1, 1);
 
 /** The paintings of everything that moves with these two sports on the scale. */
 const piecesFor = (sides: Sides) => [
@@ -214,6 +221,22 @@ export class Scale implements Weighing {
     if (this.still.matches) this.settle();
   }
 
+  pose(): void {
+    this.fill(this.sides.map((sport) => ({ sport, points: 100 })));
+  }
+
+  clear(): void {
+    this.wake();
+    for (const sport of this.sides) {
+      for (const ball of this.bowls[sport].balls) {
+        ball.points = 0;
+        ball.gone = true;
+        ball.speed = [this.sign(sport) * 2.3, -1.4, 4.2];
+      }
+    }
+    if (this.still.matches) this.settle();
+  }
+
   private settle(): void {
     for (let i = 0; i < 1200; i++) this.step(0.006);
     this.specks = [];
@@ -286,7 +309,7 @@ export class Scale implements Weighing {
 
   /** How far the heavier side should pull everything, -1 to 1. */
   private lean(): number {
-    return clamp((this.weight(this.sides[1]) - this.weight(this.sides[0])) / FULL_TIP, -1, 1);
+    return leanOf([this.weight(this.sides[0]), this.weight(this.sides[1])]);
   }
 
   /** A golden page needs less shade behind its words. */

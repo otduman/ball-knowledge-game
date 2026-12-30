@@ -3,6 +3,7 @@
  * People are followed by their Wikidata id throughout, never by name.
  */
 import type { SportId } from '../src/data/types';
+import { clean } from './tables';
 import { getJson, sparql } from './wiki';
 
 export interface Person {
@@ -57,6 +58,42 @@ export async function membersBelow(category: string, levels: number): Promise<Se
     if (levels > 1) for (const q of await membersBelow(name, levels - 1)) out.add(q);
   }
   return out;
+}
+
+interface Top extends Member { revisions?: Array<{ slots: { main: { content: string } } }> }
+
+/** The top of every article in these categories, and of these articles, by Wikidata id: the box beside it, and what comes before the first heading. */
+export async function topsOf(categories: readonly string[], titles: readonly string[] = []): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const keep = (pages: readonly Top[] = []) => {
+    for (const page of pages) {
+      const text = page.revisions?.[0]?.slots.main.content;
+      if (page.pageprops?.wikibase_item && text) out.set(page.pageprops.wikibase_item, text);
+    }
+  };
+  const TOPS = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=pageprops|revisions&ppprop=wikibase_item&rvprop=content&rvslots=main&rvsection=0';
+  for (let i = 0; i < titles.length; i += 50) {
+    keep((await getJson<{ query?: { pages: Top[] } }>(`${TOPS}&redirects=1&titles=${encodeURIComponent(titles.slice(i, i + 50).join('|'))}`)).query?.pages);
+  }
+  for (const category of categories) {
+    let next: Record<string, string> | undefined;
+    do {
+      const tail = next ? `&${new URLSearchParams(next)}` : '';
+      const data = await getJson<{ continue?: Record<string, string>; query?: { pages: Top[] } }>(
+        'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=categorymembers&gcmlimit=50&gcmtype=page' +
+          `&prop=pageprops|revisions&ppprop=wikibase_item&rvprop=content&rvslots=main&rvsection=0&gcmtitle=${encodeURIComponent(`Category:${category}`)}${tail}`,
+      );
+      keep(data.query?.pages);
+      next = data.continue;
+    } while (next);
+  }
+  return out;
+}
+
+/** What the box at the top of an article says after a word like "birth_place", without links and references. */
+export function boxLine(top: string, field: string): string {
+  const line = new RegExp(`^[ \\t]*\\|[ \\t]*${field}[ \\t]*=[ \\t]*(.*)$`, 'm').exec(clean(top))?.[1] ?? '';
+  return line.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'{2,}/g, '').trim();
 }
 
 const idOf = (uri: string | undefined) => uri?.split('/').pop() ?? '';

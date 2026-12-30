@@ -1,14 +1,42 @@
 /** Who answers the UFC questions, men and women alike. */
-import { bornIn, membersOf, those } from './pool';
+import { bornIn, boxLine, membersOf, those, topsOf } from './pool';
 import type { Found, Group, People, Source } from './tables';
-import { both, flagged, person, rowsOf, section } from './tables';
+import { article, both, clean, flagged, person, rowsOf, section } from './tables';
+import { pagesByTitle } from './wiki';
 
+const FIGHTERS = ['Ultimate Fighting Championship male fighters', 'Ultimate Fighting Championship female fighters'];
 let everyone: Promise<People> | null = null;
-/** Everybody with an article who has fought in the UFC, by Wikidata id. */
+/** Everybody with an article who has fought in the UFC, by Wikidata id. The categories miss a few dozen, and some of the newest stars. */
 export function inTheUfc(): Promise<People> {
-  everyone ??= membersOf('Ultimate Fighting Championship male fighters', 'Ultimate Fighting Championship female fighters');
+  everyone ??= (async () => {
+    const filed = await membersOf(...FIGHTERS);
+    const tabled = [...(await pagesByTitle(await inTables())).values()].flatMap((p) => p.qid ?? []).filter((q) => !filed.has(q));
+    // The tables link to events as well.
+    return new Set([...filed, ...(await those(tabled, '?p wdt:P31 wd:Q5 . ?a schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> .'))]);
+  })();
   return everyone;
 }
+/** Everybody the UFC's own tables name: title fights, bonuses, tournaments and those under contract who have had a fight. */
+async function inTables(): Promise<string[]> {
+  const titles = new Set<string>();
+  for (const source of UFC_SOURCES.filter((s) => ['ufctitle', 'ufcfight', 'ufcfinish', 'ufctuf', 'ufcnow'].includes(s.id))) {
+    for (const { title } of source.read((await article(source.article)).text)) titles.add(title);
+  }
+  return [...titles].sort();
+}
+
+let tops: Promise<Map<string, string>> | null = null;
+/** Those whose own article says so at the top. Categories and Wikidata lag behind it by a year or more. */
+async function saying(says: (top: string) => boolean): Promise<People> {
+  tops ??= inTables().then((titles) => topsOf(FIGHTERS, titles));
+  return new Set([...(await tops)].filter(([, top]) => says(top)).map(([qid]) => qid));
+}
+/** Born in one of these countries, as the article has it. American towns are named after half the world. */
+const bornAt = (countries: RegExp) => saying((top) => {
+  const place = boxLine(top, 'birth_place').split(/<br|\{\{/)[0] as string;
+  const country = place.replace(/\(.*/, '').split(',').pop() as string;
+  return countries.test(country) && !/U\.\s?S|United States|America/.test(place);
+});
 
 const CHAMPIONS = 'List of UFC champions';
 const BONUSES = 'List of UFC bonus award recipients';
@@ -118,36 +146,69 @@ export const UFC_SOURCES: Source[] = [
 ];
 
 /** Born in these countries, or filed under one of these nationalities: some fight for the country they grew up in. */
-const from = (id: string, countries: readonly string[], ...nationalities: string[]): Group => ({
+const from = (id: string, countries: readonly string[], named: RegExp, ...nationalities: string[]): Group => ({
   id, sport: 'ufc', from: 'Wikidata place of birth, categories of fighters by nationality',
   who: async () => {
     const all = await inTheUfc();
     const born = await those(all, `VALUES ?land { ${countries.map((q) => `wd:${q}`).join(' ')} } ?p wdt:P19/wdt:P17 ?land .`);
     const filed = await membersOf(...nationalities.flatMap((n) => [`${n} male mixed martial artists`, `${n} female mixed martial artists`]));
-    return new Set([...born, ...both(filed, all)]);
+    return new Set([...born, ...both(filed, all), ...(await bornAt(named))]);
   },
 });
 const SOVIET = ['Q159', 'Q230', 'Q399', 'Q227', 'Q232', 'Q813', 'Q863', 'Q265', 'Q874', 'Q212', 'Q184', 'Q217', 'Q37', 'Q211', 'Q191'];
 const LATIN = ['Q96', 'Q414', 'Q298', 'Q419', 'Q736', 'Q739', 'Q717', 'Q750', 'Q733', 'Q77', 'Q241', 'Q786', 'Q1183', 'Q800', 'Q804', 'Q774', 'Q783', 'Q792', 'Q811'];
 
+const EUROPE = /England|Scotland|Wales|United Kingdom|Ireland|France|Germany|Spain|Italy|Portugal|Netherlands|Belgium|Sweden|Norway|Denmark|Finland|Iceland|Poland|Czech|Slovak|Hungary|Romania|Bulgaria|Greece|Croatia|Serbia|Bosnia|Slovenia|Macedonia|Albania|Kosovo|Montenegro|Yugoslavia|Austria(?!l)|Switzerland|Russia|Ukrain|Belarus|Moldova|Lithuania|Latvia|Estonia|Luxembourg/;
+
+/** Champions of the promotions people remember, by the tables of their titles. */
+const ELSEWHERE: Record<string, string[]> = {
+  'List of Bellator MMA champions': ["==Men's championship history==", "==Women's championship history=="],
+  'List of Strikeforce champions': ['==World champions==', '==U.S. champions =='],
+  'List of World Extreme Cagefighting champions': ['==World Title histories=='],
+  'List of Pride Fighting Championships champions': ['==World champions==', '==Grand Prix Winners=='],
+};
+async function championsElsewhere(): Promise<People> {
+  const titles = new Set<string>();
+  for (const [list, headings] of Object.entries(ELSEWHERE)) {
+    const { text } = await article(list);
+    for (const heading of headings) for (const row of rowsOf(section(text, heading))) if (flagged(row)[0]) titles.add(flagged(row)[0] as string);
+  }
+  return new Set([...(await pagesByTitle([...titles])).values()].flatMap((p) => p.qid ?? []));
+}
+
+/** A black belt in jiu-jitsu, told from one in karate and a purple one in jiu-jitsu on the next line. */
+const BLACK_BELT = /(?:black|coral|red)[^\n]*belt[^\n]*(?:jiu|bjj)|(?:jiu|bjj)[^\n]*black belt/i;
+const hasBlackBelt = (top: string) => clean(top).split('\n').filter((l) => /^\s*\|\s*rank\s*=/.test(l))
+  .some((l) => l.replace(/\{\{color ?box\|[^{}]*\}\}/gi, '').split(/<br\s*\/?>|\*|•/i).some((belt) => BLACK_BELT.test(belt) && !/purple|brown|blue|japanese|traditional|ryu/i.test(belt)));
+
 /** Wikidata's word for what somebody does or has taken part in. */
 const does = (id: string, condition: string): Group => ({ id, sport: 'ufc', from: 'Wikidata', who: async () => those(await inTheUfc(), condition) });
 
 export const UFC_GROUPS: Group[] = [
-  { id: 'ufcchamp', sport: 'ufc', from: 'Category: Ultimate Fighting Championship champions', who: async () => both(await membersOf('Ultimate Fighting Championship champions'), await inTheUfc()) },
+  {
+    // The category waits for somebody to add the newest champions.
+    id: 'ufcchamp', sport: 'ufc', from: 'Category: Ultimate Fighting Championship champions, and the list of them',
+    who: async () => {
+      const listed = await pagesByTitle(reigns((await article(CHAMPIONS)).text, EVERY_BELT).map((r) => r.champion));
+      return both(new Set([...(await membersOf('Ultimate Fighting Championship champions')), ...[...listed.values()].flatMap((p) => p.qid ?? [])]), await inTheUfc());
+    },
+  },
   { id: 'ufcwomen', sport: 'ufc', from: 'Category: Ultimate Fighting Championship female fighters', who: () => membersOf('Ultimate Fighting Championship female fighters') },
   {
     id: 'ufcelse', sport: 'ufc', from: 'Categories: champions of Strikeforce, World Extreme Cagefighting, Bellator, Pride',
-    who: async () => both(await membersOf('Strikeforce (mixed martial arts) champions', 'World Extreme Cagefighting champions', 'Bellator MMA champions', 'Pride Fighting Championships champions'), await inTheUfc()),
+    who: async () => both(new Set([
+      ...(await membersOf('Strikeforce (mixed martial arts) champions', 'World Extreme Cagefighting champions', 'Bellator MMA champions', 'Pride Fighting Championships champions')),
+      ...(await championsElsewhere()),
+    ]), await inTheUfc()),
   },
-  { id: 'ufcbelt', sport: 'ufc', from: 'Category: People awarded a black belt in Brazilian jiu-jitsu', who: async () => both(await membersOf('People awarded a black belt in Brazilian jiu-jitsu'), await inTheUfc()) },
-  from('ufcbrazil', ['Q155'], 'Brazilian'),
-  from('ufcsoviet', SOVIET, 'Russian', 'Georgian', 'Ukrainian', 'Kazakhstani', 'Kyrgyzstani', 'Armenian', 'Azerbaijani', 'Uzbekistani', 'Tajikistani', 'Belarusian', 'Moldovan', 'Lithuanian', 'Latvian', 'Estonian'),
-  from('ufcbritish', ['Q145', 'Q27'], 'British', 'English', 'Scottish', 'Welsh', 'Irish', 'Northern Irish', 'Male mixed martial artists from Northern Ireland'),
-  from('ufcdown', ['Q408', 'Q664'], 'Australian', 'New Zealand'),
-  from('ufclatin', LATIN, 'Mexican', 'Argentine', 'Chilean', 'Peruvian', 'Ecuadorian', 'Colombian', 'Venezuelan', 'Bolivian', 'Paraguayan', 'Uruguayan', 'Cuban', 'Dominican Republic', 'Puerto Rican', 'Costa Rican', 'Panamanian', 'Guatemalan', 'Honduran', 'Salvadoran', 'Nicaraguan'),
-  { id: 'ufcafrica', sport: 'ufc', from: 'Wikidata place of birth', who: async () => bornIn('africa', await inTheUfc()) },
-  { id: 'ufceurope', sport: 'ufc', from: 'Wikidata place of birth', who: async () => bornIn('europe', await inTheUfc()) },
+  { id: 'ufcbelt', sport: 'ufc', from: 'Category: People awarded a black belt in Brazilian jiu-jitsu, and the fighters’ own articles', who: async () => new Set([...both(await membersOf('People awarded a black belt in Brazilian jiu-jitsu'), await inTheUfc()), ...(await saying(hasBlackBelt))]) },
+  from('ufcbrazil', ['Q155'], /Brazil/, 'Brazilian'),
+  from('ufcsoviet', SOVIET, /Soviet|USSR|SSR|Russia|Georgia|Ukraine|Kazakh|Kyrgyz|Armenia|Azerbaijan|Uzbek|Tajik|Turkmen|Belarus|Moldova|Lithuania|Latvia|Estonia/, 'Russian', 'Georgian', 'Ukrainian', 'Kazakhstani', 'Kyrgyzstani', 'Armenian', 'Azerbaijani', 'Uzbekistani', 'Tajikistani', 'Belarusian', 'Moldovan', 'Lithuanian', 'Latvian', 'Estonian'),
+  from('ufcbritish', ['Q145', 'Q27'], /England|Scotland|Wales|United Kingdom|\bUK\b|Ireland/, 'British', 'English', 'Scottish', 'Welsh', 'Irish', 'Northern Irish', 'Male mixed martial artists from Northern Ireland'),
+  from('ufcdown', ['Q408', 'Q664'], /Australia|New Zealand/, 'Australian', 'New Zealand'),
+  from('ufclatin', LATIN, /^\s*(?:Mexico|Argentina|Chile|Peru|Ecuador|Colombia|Venezuela|Bolivia|Paraguay|Uruguay|Cuba|Dominican Republic|Puerto Rico|Costa Rica|Panama|Guatemala|Honduras|El Salvador|Nicaragua|Haiti)/, 'Mexican', 'Argentine', 'Chilean', 'Peruvian', 'Ecuadorian', 'Colombian', 'Venezuelan', 'Bolivian', 'Paraguayan', 'Uruguayan', 'Cuban', 'Dominican Republic', 'Puerto Rican', 'Costa Rican', 'Panamanian', 'Guatemalan', 'Honduran', 'Salvadoran', 'Nicaraguan'),
+  { id: 'ufcafrica', sport: 'ufc', from: 'Wikidata place of birth', who: async () => new Set([...(await bornIn('africa', await inTheUfc())), ...(await bornAt(/South Africa|Nigeria|Cameroon|Morocco|Egypt|Congo|Zaire|Angola|Algeria|Tunisia|Ghana|Senegal|Zimbabwe|Uganda|Kenya/))]) },
+  { id: 'ufceurope', sport: 'ufc', from: 'Wikidata place of birth', who: async () => new Set([...(await bornIn('europe', await inTheUfc())), ...(await bornAt(EUROPE))]) },
   // Olympedia lists everybody who went, which Wikidata's own list of events does not.
   does('ufcolympic', '?p wdt:P8286 ?olympedia .'),
   {

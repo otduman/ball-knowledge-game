@@ -3,8 +3,10 @@ import { byId, el } from './dom';
 import { paint } from './paint';
 import { COLOUR } from './scale';
 
-/** The time for each name. Long enough to remember somebody and spell them. */
-export const SECONDS = 60;
+/** The time for each name. A little less each time, since they have been thinking about both questions all along. */
+export const SECONDS = [60, 55, 50, 45, 40] as const;
+/** The whole stroke. A later name starts with a shorter one. */
+const LONGEST = SECONDS[0];
 /** From here the seconds are stamped on paper, one at a time. */
 const HURRY = 10;
 
@@ -15,25 +17,25 @@ const HURRY = 10;
 export class Clock {
   private readonly box = byId('clock');
   private readonly number = byId('seconds');
-  private left = SECONDS * 1000;
+  private left = LONGEST * 1000;
   private until = 0;
   private ticking: number | undefined;
   private painted = '';
 
   constructor(private readonly onUp: () => void) {}
 
-  /** A full minute for the next name. */
-  reset(): void {
+  /** The full time for a name: the first of the game is 0. */
+  reset(name: number): void {
     this.stop();
-    this.left = SECONDS * 1000;
+    this.left = (SECONDS[name] ?? LONGEST) * 1000;
   }
 
   /** Runs from where it was stopped, so closing the search wins no time. The page has to be showing. */
   start(sport: SportId): void {
     this.stop();
     this.until = Date.now() + this.left;
-    this.box.style.setProperty('--length', `${SECONDS}s`);
-    this.box.style.setProperty('--gone', `${this.left - SECONDS * 1000}ms`);
+    this.box.style.setProperty('--length', `${LONGEST}s`);
+    this.box.style.setProperty('--gone', `${this.left - LONGEST * 1000}ms`);
     this.box.classList.remove('up', 'hurry');
     this.brush(sport);
     byId('clock-ball').style.backgroundImage = `url(${paint(`ball_${sport}0_0`)})`;

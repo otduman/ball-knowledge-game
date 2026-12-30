@@ -35,6 +35,14 @@ class InstantScale implements Weighing {
     this.filled = balls.length;
     this.ranked = null;
   }
+  posed = false;
+  pose(): void {
+    this.fill([]);
+    this.posed = true;
+  }
+  clear(): void {
+    this.posed = false;
+  }
   rank(you: Standing, friend: Standing | null): void {
     this.ranked = [you.total, you.sport];
     this.friend = friend && friend.total;
@@ -42,7 +50,14 @@ class InstantScale implements Weighing {
 }
 
 let scale: InstantScale;
-function mount(query = '?sports=football+nba'): Promise<void> {
+async function mount(query = '?sports=football+nba'): Promise<void> {
+  await arrive(query);
+  if ($('#home')?.hidden) return;
+  $('#home .main')?.click();
+  await vi.advanceTimersByTimeAsync(10);
+}
+/** Opens the page and touches nothing. */
+function arrive(query = '?sports=football+nba'): Promise<void> {
   document.body.innerHTML = BODY.replace(/<script[\s\S]*?<\/script>/g, '');
   scale = new InstantScale();
   return start(scale, { now: new Date(), query });
@@ -64,6 +79,12 @@ function name(sport: SportId, who: string): void {
   $('#matches button')?.click();
   vi.advanceTimersByTime(1200);
 }
+/** Follows the link to the other page, which the tests cannot open. */
+function readAbout(): void {
+  const link = $('#answers .about');
+  link?.addEventListener('click', (e) => e.preventDefault());
+  link?.click();
+}
 function playAll(): void {
   name('football', answer('football', 0));
   name('nba', answer('nba', 0));
@@ -77,6 +98,7 @@ describe('the game on the page', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ now: EPOCH_UTC + 12 * 3600_000 });
     window.localStorage.clear();
+    window.sessionStorage.clear();
     await mount();
   });
   afterEach(() => vi.useRealTimers());
@@ -149,7 +171,7 @@ describe('the game on the page', () => {
     expect(loadRun(1).picks).toHaveLength(1);
   });
 
-  it('gives a minute for each name, which closing the search does not win back', () => {
+  it('gives a minute for the first name, which closing the search does not win back', () => {
     const open = () => !$('#typing')?.hidden;
     type('football', '');
     expect(text('#seconds')).toBe('60');
@@ -168,12 +190,16 @@ describe('the game on the page', () => {
     expect(loadRun(1).picks.map((p) => [p.sport, p.athlete.name, p.answer])).toEqual([['nba', 'Too slow', undefined]]);
     expect(scale.dropped).toEqual([['nba', 0]]);
     expect(text('.side.right .names')).toBe('Too slow');
-    // The next name has a full minute, and can be lost the same way.
-    type('nba', '');
-    expect(text('#seconds')).toBe('60');
-    vi.advanceTimersByTime(62_000);
-    expect(open()).toBe(false);
-    expect(loadRun(1).picks).toHaveLength(2);
+    // Each later name has five seconds less, and can be lost the same way.
+    for (const [made, seconds] of [[1, 55], [2, 50], [3, 45]] as const) {
+      type('nba', '');
+      expect(text('#seconds')).toBe(String(seconds));
+      vi.advanceTimersByTime((seconds + 2) * 1000);
+      expect(open()).toBe(false);
+      expect(loadRun(1).picks).toHaveLength(made + 1);
+    }
+    type('football', '');
+    expect(text('#seconds')).toBe('40');
   });
 
   it('holds the last name for a sport that has had none', () => {
@@ -212,6 +238,7 @@ describe('the game on the page', () => {
   });
 
   it('asks somebody new which two sports, and remembers', async () => {
+    window.sessionStorage.clear();
     await mount('');
     expect($('#sports')?.hidden).toBe(false);
     const sport = (at: number) => document.querySelectorAll<HTMLElement>('#sport-list button')[at] as HTMLElement;
@@ -229,10 +256,124 @@ describe('the game on the page', () => {
     expect(scale.sides).toEqual(['f1', 'ufc']);
   });
 
-  it('only lets the sports be changed before the first name', () => {
-    expect($('#change')?.hidden).toBe(false);
+  const DAY = 24 * 3600_000;
+  const homeButtons = () => [...document.querySelectorAll('#home .dab')].map((b) => b.textContent);
+  const goHome = async () => {
+    $('#brand')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+  };
+
+  it('starts a visit on the first screen, which says how far they are', async () => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    await arrive();
+    expect($('#home')?.hidden).toBe(false);
+    expect($('#game')?.inert).toBe(true);
+    expect(text('#home-theme strong')).toBe(themeFor(1).title);
+    expect(text('#home-sports')).toBe('FootballNBA');
+    expect(homeButtons()).toEqual(['Sports', 'Play']);
+    expect(scale.posed).toBe(true);
+    $('#home .main')?.click();
+    expect(scale.posed).toBe(false);
+    expect($('#home')?.hidden).toBe(true);
+    expect($('#game')?.inert).toBe(false);
+
     name('football', answer('football', 0));
-    expect($('#change')?.hidden).toBe(true);
+    // Closed and opened again.
+    await arrive();
+    expect(homeButtons()).toEqual(['Continue, 1 of 5']);
+    expect(scale.filled).toBe(1);
+    $('#home .main')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(document.querySelectorAll('.foot .done')).toHaveLength(1);
+    playAll();
+    await arrive();
+    expect(homeButtons()).toEqual(['Other two', 'See result']);
+    expect(text('#home-line')).toContain('Next theme in');
+    expect(scale.ranked).toBeNull();
+    $('#home .main')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect($('.score')).not.toBeNull();
+    expect(scale.ranked).not.toBeNull();
+  });
+
+  it('goes back to the first screen from the name at the top, which wins no time', async () => {
+    type('football', '');
+    vi.advanceTimersByTime(30_000);
+    $('#typing-close')?.click();
+    await goHome();
+    expect($('#home')?.hidden).toBe(false);
+    $('#home .main')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    type('football', '');
+    expect(text('#seconds')).toBe('30');
+  });
+
+  it('has the end wait when they leave for the first screen after the last name', async () => {
+    name('football', answer('football', 0));
+    for (const i of [0, 1, 2]) name('nba', answer('nba', i));
+    type('football', answer('football', 1));
+    $('#matches button')?.click();
+    await goHome();
+    vi.advanceTimersByTime(8000);
+    expect($('#home')?.hidden).toBe(false);
+    expect(scale.ranked).toBeNull();
+    $('#home .main')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect($('.score')).not.toBeNull();
+  });
+
+  it('opens the first screen for somebody back after a long time, not a short one', () => {
+    const awayFor = (ms: number) => {
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.advanceTimersByTime(ms);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+      hidden.mockRestore();
+    };
+    awayFor(5 * 60_000);
+    expect($('#home')?.hidden).toBe(true);
+    awayFor(40 * 60_000);
+    expect($('#home')?.hidden).toBe(false);
+  });
+
+  it('lets the sports be changed from the first screen, before the first name', async () => {
+    await goHome();
+    $('#home .dab')?.click();
+    expect($('#home')?.hidden).toBe(true);
+    expect($('#sports')?.hidden).toBe(false);
+    for (const at of [2, 3]) document.querySelectorAll<HTMLElement>('#sport-list button')[at]?.click();
+    await vi.advanceTimersByTimeAsync(1100);
+    expect($('#sports')?.hidden).toBe(true);
+    expect(scale.sides).toEqual(['f1', 'ufc']);
+    expect($('#game')?.inert).toBe(false);
+    name('f1', answer('f1', 0));
+    await goHome();
+    expect(homeButtons()).toEqual(['Continue, 1 of 5']);
+  });
+
+  it('leads to an earlier theme from the first screen, and back to today’s', async () => {
+    vi.setSystemTime(EPOCH_UTC + 2.5 * DAY);
+    await arrive();
+    expect(homeButtons()).toEqual(['Sports', 'Play', 'Earlier']);
+    $('#home .dab:last-child')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect($('#home')?.hidden).toBe(true);
+    expect(text('#brand')).toContain('No. 2');
+    await goHome();
+    expect(text('#home-theme small')).toBe('Yesterday’s theme');
+    expect(homeButtons().at(-1)).toBe('Today');
+    $('#home .dab:last-child')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(text('#home-theme')).toBe(`Today’s theme${themeFor(3).title}`);
+    // An unfinished one is taken up again. A finished one makes way for today's.
+    $('#home .dab:last-child')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    name('football', answersTo(themeFor(2).football)[0]?.athlete.name ?? '');
+    await arrive();
+    expect(text('#home-theme strong')).toBe(themeFor(2).title);
+    expect(homeButtons()[0]).toBe('Continue, 1 of 5');
   });
 
   it('offers the other two sports after the first two, and keeps both runs', async () => {
@@ -244,7 +385,10 @@ describe('the game on the page', () => {
     };
     await swap();
     expect(scale.sides).toEqual(['f1', 'ufc']);
-    expect($('#change')?.hidden).toBe(true);
+    // Not a free choice: it could be asked something already answered.
+    await goHome();
+    expect(homeButtons()).toEqual(['Play']);
+    $('#home .main')?.click();
     for (const i of [0, 1, 2]) name('f1', answer('f1', i));
     for (const i of [0, 1]) name('ufc', answer('ufc', i));
     vi.advanceTimersByTime(4000);
@@ -259,7 +403,6 @@ describe('the game on the page', () => {
     expect(text('.actions .dab:last-child')).toBe('New theme');
   });
 
-  const DAY = 24 * 3600_000;
   /** Plays the best known answers of a day. */
   const playDay = (day: number) => {
     const known = (sport: SportId, at: number) => name(sport, answersTo(themeFor(day)[sport])[at]?.athlete.name ?? '');
@@ -297,7 +440,6 @@ describe('the game on the page', () => {
     };
     await more();
     expect(text('#title')).toBe(themeFor(2).title);
-    expect($('#change')?.hidden).toBe(false);
     expect($('#streak')?.hidden).toBe(true);
     playDay(2);
     expect(text('#streak')).toBe('1 day streak');
@@ -306,10 +448,44 @@ describe('the game on the page', () => {
     playDay(1);
     // Day 1 is as far back as there is.
     expect($('.actions .onward')).toBeNull();
+    // Opened afresh, in another tab.
+    window.sessionStorage.clear();
     await mount();
     expect(text('#brand')).toContain('No. 3');
     expect($('.score')).not.toBeNull();
     expect(text('#streak')).toBe('1 day streak');
+  });
+
+  it('comes back to the game that was open, after another page', async () => {
+    vi.setSystemTime(EPOCH_UTC + 2.5 * DAY);
+    await mount();
+    playDay(3);
+    $('.actions .onward')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    // Back through a plain link, which has lost what followed the address.
+    readAbout();
+    await arrive('');
+    expect($('#home')?.hidden).toBe(true);
+    expect(text('#brand')).toContain('No. 2');
+    playDay(2);
+    readAbout();
+    await arrive('');
+    expect(text('#brand')).toContain('No. 2');
+    expect($('.score')).not.toBeNull();
+    // Only once: after that it is a new visit, and today's theme.
+    await arrive('');
+    expect(text('#home-theme strong')).toBe(themeFor(3).title);
+    await mount('');
+    $('.actions button:nth-of-type(3)')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    readAbout();
+    await arrive('');
+    expect(scale.sides).toEqual(['f1', 'ufc']);
+    expect($('#sports')?.hidden).toBe(true);
+    // The next day starts with its own theme.
+    vi.setSystemTime(EPOCH_UTC + 3.5 * DAY);
+    await mount();
+    expect(text('#brand')).toContain('No. 4');
   });
 
   it('goes no further back than five days', async () => {
@@ -357,6 +533,7 @@ describe('a challenge from a friend', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: EPOCH_UTC + 12 * HOURS });
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
   afterEach(() => vi.useRealTimers());
 
@@ -371,7 +548,11 @@ describe('a challenge from a friend', () => {
     $('#invite button')?.click();
     expect($('#invite')?.hidden).toBe(true);
     expect(text('#line')).toContain(`Beat ${scoreOf(friend).total}`);
-    expect($('#change')?.hidden).toBe(true);
+    // The first screen knows about the friend too, and keeps the two sports.
+    $('#brand')?.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(text('#home-theme small')).toContain(`${scoreOf(friend).total} to beat`);
+    expect([...document.querySelectorAll('#home .dab')].map((b) => b.textContent)).toEqual(['Play']);
   });
 
   it('ends with both scores, and shows what the friend named', async () => {
@@ -396,6 +577,14 @@ describe('a challenge from a friend', () => {
     expect(text('#title')).toBe('You win');
   });
 
+  it('is still there after reading another page', async () => {
+    const friend = friendsRun();
+    await mount(query(friend));
+    await mount('');
+    expect($('#invite')?.hidden).toBe(false);
+    expect(text('#invite-title')).toBe(`${scoreOf(friend).total} to beat`);
+  });
+
   it('is not a challenge to yourself', async () => {
     await mount('?sports=f1+ufc');
     playRare();
@@ -416,7 +605,8 @@ describe('a challenge from a friend', () => {
     expect($('#streak')?.hidden).toBe(true);
     await mount(query(friendsRun(1)));
     expect(text('#title')).toBe('You win');
-    // Back at the start page they are still new: asked for two sports, on today's theme.
+    // In a new tab they are still new: asked for two sports, on today's theme.
+    window.sessionStorage.clear();
     await mount('');
     expect($('#sports')?.hidden).toBe(false);
     expect(text('#title')).toBe(themeFor(2).title);

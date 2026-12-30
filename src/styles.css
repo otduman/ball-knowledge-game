@@ -46,8 +46,10 @@ button:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
 }
 #game[inert] { visibility: hidden; }
 header { padding: 14px 24px 0; }
-#brand { font-size: 19px; font-weight: 700; color: #efe6cfd9; }
-#change { position: absolute; right: 18px; top: 8px; padding: 6px; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #efe6cf77; }
+#brand { position: relative; display: flex; align-items: center; gap: 9px; margin: -8px 0 -8px -8px; padding: 8px; font-size: 19px; font-weight: 700; line-height: 1.2; color: #efe6cfd9; }
+/* Two strokes of a brush: the way back to the first screen. */
+#brand:enabled::before { content: ''; width: .5em; height: .5em; margin-left: 3px; border: solid; border-width: 0 0 3px 3px; border-radius: 2px; rotate: 45deg; }
+#brand:disabled { cursor: default; }
 /* A streak, on the same paper as the ×2. */
 #streak { position: absolute; right: 18px; top: 9px; display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 700; }
 #streak b { order: 1; padding: 3px 8px 2px; background: var(--paper); color: #14100f; font: 400 24px/1 var(--poster); text-transform: uppercase; rotate: 2.5deg; animation: stamp .35s .5s backwards; }
@@ -64,7 +66,7 @@ header { padding: 14px 24px 0; }
 .names .wrong { text-decoration: line-through; opacity: .6; }
 .names .slow { opacity: .6; font-style: italic; }
 .names .rarest, .names .rarest b { color: #f7cf6b; opacity: 1; }
-.question { min-height: 56px; margin: 8px 0 4px; color: var(--colour); font-size: 29px; line-height: .95; letter-spacing: .01em; }
+.question { margin: 8px 0 4px; color: var(--colour); font-size: 29px; line-height: .95; letter-spacing: .01em; }
 .add { display: flex; align-items: center; gap: 12px; min-height: 80px; }
 .right .add { flex-direction: row-reverse; }
 .total { color: var(--colour); font: 400 50px/1 var(--poster); }
@@ -121,11 +123,48 @@ header { padding: 14px 24px 0; }
 .dab .list::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h22M3 14h22M3 23h22'/%3E%3C/svg%3E"); }
 .dab .swap::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h19M17 3l6 6-6 6M24 20H5M11 14l-6 6 6 6'/%3E%3C/svg%3E"); }
 .dab .next::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 14h21M15 5l9 9-9 9'/%3E%3C/svg%3E"); }
+.dab .play::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath fill='%2314100f' d='M7 4l17 10L7 24z'/%3E%3C/svg%3E"); }
+.dab .back::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M25 14H4M13 5l-9 9 9 9'/%3E%3C/svg%3E"); }
+.dab .hill::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 24h24M3 22c7 0 7-17 11-17s4 17 11 17'/%3E%3C/svg%3E"); }
 .dab:hover i { scale: 1.07; }
 .dab:active i { scale: .92; }
 .until:not(:empty)::before { content: ' · '; }
-.ended header, .ended #play { animation: arrive .5s; }
+.ended header, .ended #play, .entering header, .entering #play { animation: arrive .5s; }
 @keyframes arrive { from { opacity: 0; } }
+
+/* ---- the first screen: the painting itself, with a paper strip across it ---- */
+#home {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 18px 6px;
+  text-align: center;
+  animation: arrive .4s;
+}
+#home-name { font-size: 132px; line-height: .84; text-shadow: 0 4px 0 #000a; }
+/* Each sport under its own bowl: where that is in the painting, and how far it hangs down. */
+#home-sports { font: 400 34px/1 var(--poster); text-transform: uppercase; text-shadow: 0 2px 0 #000a, 0 0 10px #000c; }
+#home-sports span {
+  position: absolute;
+  left: calc(var(--left) + var(--size) * 261px);
+  top: calc(var(--top) + var(--size) * (915px + var(--lean) * 85px) + 3px);
+  transform: translateX(-50%);
+}
+#home-sports span:last-child { left: calc(var(--left) + var(--size) * 939px); }
+/* Shade, since some of the strokes there are as light as the words. */
+#home-sports span::before { content: ''; position: absolute; z-index: -1; inset: -16px -26px; background: radial-gradient(closest-side, #0b0c0de6 35%, #0b0c0d00); }
+.wide #home-sports span::before { display: none; }
+/* One line, so that the paper is cut to the words. */
+#home-theme { margin-top: auto; padding: 5px 14px 1px; background: var(--paper); box-shadow: 0 10px 26px #000a; color: #14100f; line-height: 1.1; white-space: nowrap; rotate: -1.6deg; animation: stamp .35s .15s backwards; }
+#home-theme small { display: block; font-size: 13px; font-weight: 700; }
+#home-theme strong { font: 400 35px/1 var(--poster); text-transform: uppercase; }
+#home-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; width: 100%; max-width: 444px; margin-top: 14px; }
+#home-actions .main { min-width: 130px; font-size: 21px; }
+#home-actions .main i { width: 96px; height: 96px; background-size: 120px; }
+#home-actions .main i::before { inset: 28px; }
+#home-line { min-height: 20px; margin-top: 8px; color: #efe6cfdd; }
 
 /* ---- choosing two sports, and a friend's challenge ---- */
 #sports, #invite {
@@ -164,7 +203,7 @@ header { padding: 14px 24px 0; }
 .chosen #sport-list [aria-pressed='false'] { opacity: 0; transform: translateY(26px) scale(.9); }
 #sports.leaving { opacity: 0; transition: opacity .25s; }
 
-#invite h2 { font-size: 104px; text-shadow: 0 3px 0 #000a; }
+#invite h2 { font-size: 96px; white-space: nowrap; text-shadow: 0 3px 0 #000a; }
 #invite p { max-width: 330px; }
 #invite p:first-child { font-size: 22px; font-weight: 700; }
 #invite #invite-theme { font: 400 34px/1 var(--poster); text-transform: uppercase; }
@@ -173,7 +212,10 @@ header { padding: 14px 24px 0; }
 #invite-sports img { width: 104px; height: 104px; object-fit: contain; filter: drop-shadow(0 8px 14px #000a); }
 #invite-play { margin-top: 20px; }
 
-.about { padding: 8px; color: #efe6cfcc; font-size: 15px; text-underline-offset: 3px; text-decoration-color: #efe6cf77; }
+.about { position: relative; padding: 8px; color: #efe6cfcc; font-size: 15px; text-underline-offset: 3px; text-decoration-color: #efe6cf77; }
+/* Small words, but as easy to hit as a button. */
+.about::after, #brand::after { content: ''; position: absolute; inset: -7px; }
+@media (hover: hover) { .about:hover, #brand:enabled:hover { color: var(--paper); text-decoration-color: currentColor; } }
 .about:focus-visible { outline: 2px solid var(--paper); }
 #sports .about, #invite .about { position: absolute; bottom: 10px; }
 #answers .about { display: block; width: max-content; margin: 26px auto 0; }
@@ -248,12 +290,13 @@ header { padding: 14px 24px 0; }
 #matches [aria-selected='true'] span, #matches button:hover span { color: var(--colour); }
 
 /* ---- every answer ---- */
-#answers { position: absolute; inset: 0; background: #0b0c0df5; animation: arrive .18s; }
-#answers-page { position: absolute; inset: 0 0 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 24px 18px 140px; }
+#answers { position: absolute; inset: 0; background: var(--night); animation: arrive .18s; }
+#answers-page { position: absolute; inset: 0 0 6px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 24px 18px 140px; }
 #answers h2 { font-size: 44px; line-height: 1; }
 #answers-page > p { margin: 4px 0 16px; font-size: 16px; color: #efe6cfcc; }
 #lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
 #lists h3 { min-height: 49px; margin-bottom: 6px; color: var(--colour); font-size: 25px; line-height: .98; }
+@media (min-width: 600px) { #lists h3 { min-height: 0; } }
 #lists li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 16px; break-inside: avoid; }
 #lists b { font-weight: 500; opacity: .7; }
 #lists section > p { margin-top: 10px; font-size: 15px; opacity: .75; }
@@ -298,9 +341,29 @@ header { padding: 14px 24px 0; }
 .wide #play { position: static; }
 .wide header { position: absolute; left: 56px; top: 36px; width: 330px; padding: 0; }
 .wide #brand { font-size: 26px; color: var(--paper); }
-.wide #change { left: 0; right: auto; top: calc(100% + 14px); padding: 4px 0; font-size: 21px; }
 .wide #streak { left: 0; right: auto; top: calc(100% + 18px); gap: 14px; font-size: 21px; white-space: nowrap; }
 .wide #streak b { order: 0; font-size: 34px; rotate: -2.5deg; }
+.wide #home { align-items: flex-start; padding: 34px 56px 0; text-align: left; background:
+    radial-gradient(560px 460px at 150px 150px, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(420px 420px at calc(100% - 150px) 250px, #0b0c0dc4, #0b0c0d00),
+    radial-gradient(460px 420px at calc(100% - 90px) 100%, #0b0c0dc4, #0b0c0d00); }
+.wide #home-name { font-size: 158px; }
+.wide #home-theme { margin-top: 20px; padding: 10px 18px 3px; }
+.wide #home-theme small { font-size: 20px; }
+.wide #home-theme strong { font-size: 52px; }
+/* Play across from the name, with the scale between them. */
+.wide #home-actions { position: absolute; right: 44px; top: 128px; display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 20px; width: 220px; margin: 0; }
+.wide #home-actions > span { display: none; }
+.wide #home-actions .main { order: -1; flex: 0 0 100%; font-size: 30px; }
+.wide #home-actions .dab:not(.main) i { width: 72px; height: 72px; background-size: 88px; }
+.wide #home-actions .dab:not(.main) i::before { inset: 22px; }
+.wide #home-actions .main i { width: 156px; height: 156px; background-size: 192px; }
+.wide #home-actions .main i::before { inset: 47px; }
+.wide #home-line { max-width: 330px; margin-top: 18px; font-size: 24px; font-weight: 700; }
+.wide #home-sports { font-size: 84px; }
+.wide #home-sports span { color: var(--colour); left: 56px; top: auto; bottom: 34px; transform: none; }
+.wide #home-sports span:last-child { left: auto; right: 56px; }
+.wide #home .about { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
 .wide .about { font-size: 18px; }
 .wide #sports h2 { font-size: 92px; }
 .wide #sports p { font-size: 26px; }
@@ -334,7 +397,7 @@ header { padding: 14px 24px 0; }
 .wide .names { font-size: 25px; line-height: 1.22; }
 .wide .names b { font-weight: 700; opacity: .85; }
 .wide .names .wrong { opacity: .75; }
-.wide .question { min-height: 0; margin: 14px 0 12px; font-size: 46px; text-shadow: 0 2px 0 #0009; }
+.wide .question { margin: 14px 0 12px; font-size: 46px; text-shadow: 0 2px 0 #0009; }
 .wide .add { gap: 18px; min-height: 96px; }
 .wide .plus { transform: scale(1.15); }
 .wide .side:hover .plus { transform: scale(1.24); }
@@ -379,11 +442,37 @@ header { padding: 14px 24px 0; }
 .wide #lists li { font-size: 20px; }
 .wide #lists b { opacity: .85; }
 
+/* A squarer screen, where the scale comes closer to the words. */
+@media (max-aspect-ratio: 3/2) {
+  .wide header { width: 270px; }
+  .wide #line { max-width: 260px; font-size: 24px; }
+  .wide #title { font-size: 80px; }
+  .wide #home { padding-left: 40px; }
+  .wide #home-name { font-size: 138px; }
+  .wide #home-theme { padding: 9px 15px 3px; }
+  .wide #home-theme strong { font-size: 42px; }
+  .wide #home-actions { right: 16px; }
+}
+
 /* A phone on its side. */
+.short #home { padding-top: 14px; background:
+    radial-gradient(420px 300px at 130px 110px, #0b0c0da8, #0b0c0d00),
+    radial-gradient(300px 300px at calc(100% - 150px) 150px, #0b0c0d90, #0b0c0d00); }
+.short #home-name { font-size: 104px; }
+.short #home-theme { margin-top: 10px; padding: 6px 15px 1px; }
+.short #home-theme small { font-size: 17px; }
+.short #home-theme strong { font-size: 40px; }
+.short #home-actions { top: 44px; gap: 10px 14px; }
+.short #home-actions .main { font-size: 23px; }
+.short #home-actions .main i { width: 112px; height: 112px; background-size: 138px; }
+.short #home-actions .main i::before { inset: 33px; }
+.short #home-line { margin-top: 8px; font-size: 19px; }
+.short #home-sports { font-size: 56px; }
+.short #home-sports span { bottom: 14px; }
 .wide.short #game::before { opacity: .6; }
 .short header { top: 20px; }
 .short #title { margin-top: 4px; font-size: 54px; }
-.short #line { margin-top: 6px; font-size: 22px; }
+.short #line { max-width: 280px; margin-top: 6px; font-size: 22px; }
 .short #streak { top: calc(100% + 10px); font-size: 19px; }
 .short #streak b { font-size: 26px; }
 .short .side, .short .sum { bottom: 18px; }

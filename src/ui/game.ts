@@ -14,8 +14,11 @@ import {
   chooseSides,
   chosenSides,
   daysPlayed,
+  forgetPlace,
   isNobody,
   isOver,
+  keepPlace,
+  keptPlace,
   lighterSide,
   loadRun,
   nextExtra,
@@ -27,6 +30,8 @@ import {
   scoreOf,
   shareText,
   startRun,
+  stepAway,
+  steppedBack,
   strongerSide,
   themeFor,
   verdictOf,
@@ -37,7 +42,7 @@ import { byId, el } from './dom';
 import { paint } from './paint';
 import type { Weighing } from './scale';
 import { SECONDS } from './clock';
-import { COLOUR } from './scale';
+import { COLOUR, leanOf } from './scale';
 import { shotFor } from './tag';
 import { Typing } from './typing';
 import { count } from './visits';
@@ -68,6 +73,9 @@ function shortName(name: string): string {
 /** The game's own address, without the challenge or practice theme it was opened with. */
 const HOME = () => window.location.origin + window.location.pathname;
 
+/** Back after this long, they start from the first screen again. */
+const LONG_AWAY_MS = 30 * 60_000;
+
 const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -88,7 +96,7 @@ function countUp(node: HTMLElement, from: number, to: number, ms: number): void 
 }
 
 /** A round dab of paint with an icon on it and a word underneath. */
-function dab(icon: 'share' | 'list' | 'next' | 'swap', text: string, act: (label: HTMLElement) => void): HTMLButtonElement {
+function dab(icon: 'share' | 'list' | 'next' | 'swap' | 'play' | 'hill' | 'back', text: string, act: (label: HTMLElement) => void): HTMLButtonElement {
   const label = el('span', { text });
   const node = el('button', { className: 'dab', attrs: { type: 'button' } }, [
     el('i', { className: icon, attrs: { style: `background-image:url(${paint('dab_paper')})` } }),
@@ -116,6 +124,8 @@ class Game {
     private readonly challenge: Run | null,
     /** The day it was when the page opened. */
     private readonly today: number,
+    /** What follows the address. */
+    private readonly query: string,
     onTyped: () => void,
   ) {
     this.run = startRun(day);
@@ -135,7 +145,16 @@ class Game {
     byId('answers').addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.closeAnswers();
     });
-    byId('change').addEventListener('click', () => this.openSports());
+    byId('brand').addEventListener('click', () => void this.openHome());
+    // Reading about the game is no reason to lose the place in it.
+    document.querySelectorAll('.about').forEach((link) => link.addEventListener('click', () => {
+      if (byId('home').hidden) stepAway();
+    }));
+    let left = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) left = Date.now();
+      else if (left && Date.now() - left > LONG_AWAY_MS && !this.busy) void this.openHome();
+    });
     window.setInterval(() => this.tick(), 30_000);
   }
 
@@ -162,13 +181,27 @@ class Game {
   private async begin(run: Run): Promise<void> {
     window.clearTimeout(this.endTimer);
     await this.scale.use(run.sides);
+    const before = this.run;
     this.run = run;
     this.day = run.day;
     this.ended = isOver(run);
     this.totals = [...scoreOf(run).weights];
-    this.typing.nextName();
+    // The same game again, back from the first screen, does not win back any time.
+    if (run !== before) this.typing.nextName(run.picks.length);
     this.scale.fill(run.picks.map((p) => ({ sport: p.sport, points: p.answer?.points ?? 0 })));
     this.render();
+  }
+
+  /** Goes on to another game: the other two sports, or an earlier theme. */
+  private async turnTo(run: Run): Promise<void> {
+    await this.begin(run);
+    this.keep();
+  }
+
+  /** Remembers which game is open, for whoever comes back from another page. */
+  keep(): void {
+    if (this.practice) return;
+    keepPlace({ today: this.today, day: this.day, sides: this.run.sides, query: this.query });
   }
 
   private question(sport: SportId): Question {
@@ -180,8 +213,7 @@ class Game {
   private render(): void {
     byId('stage').classList.toggle('ended', this.ended);
     byId('brand').textContent = this.practice ? 'Ballium · Practice' : `Ballium · No. ${this.day}`;
-    // Once a day is finished, a new pair could be asked something already answered.
-    byId('change').hidden = this.rival !== null || this.ended || this.run.picks.length > 0 || (!this.practice && !this.late && daysPlayed().includes(this.day));
+    byId<HTMLButtonElement>('brand').disabled = this.practice;
     this.tellStreak();
     if (this.ended) return this.renderEnd();
 
@@ -229,7 +261,8 @@ class Game {
   /** The names so far, each with its points. */
   private named(sport: SportId, at: number): HTMLElement {
     const list = this.run.picks.filter((p) => p.sport === sport);
-    return el('span', { className: 'names' }, list.map(({ athlete, answer }) => {
+    // Browsers that translate pages would turn names into words.
+    return el('span', { className: 'names', attrs: { translate: 'no' } }, list.map(({ athlete, answer }) => {
       const name = shortName(athlete.name);
       if (!answer) return el('span', { className: isNobody(athlete) ? 'slow' : 'wrong', text: name });
       const points = el('b', { text: String(answer.points) });
@@ -241,7 +274,7 @@ class Game {
     const made = this.run.picks;
     const open = this.run.sides.filter((sport) => canPick(this.run, sport));
     let hint = '';
-    if (made.length === 0) hint = this.keepGoing() ?? `Press a plus. You get ${SECONDS} seconds a name`;
+    if (made.length === 0) hint = this.keepGoing() ?? `Press a plus. ${SECONDS[0]} seconds, less for each name`;
     else if (open.length === 1) hint = `Your last name has to be ${sportById(open[0] as SportId).one}`;
     if (hint) return el('p', { className: 'foot', text: hint });
 
@@ -277,14 +310,15 @@ class Game {
     const next = pick(this.run, sport, athlete);
     if (!next) return;
     this.run = next;
-    this.typing.nextName();
+    this.typing.nextName(next.picks.length);
     if (!this.practice) saveRun(next, this.late);
+    this.keep();
     const points = next.picks[next.picks.length - 1]?.answer?.points ?? 0;
     if (isNobody(athlete)) byId('said').textContent = 'Time’s up. That name is lost.';
     else byId('said').textContent = points ? `${shotFor(sport, points)}! ${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
     this.render();
     window.setTimeout(() => {
-      if (this.run === next) this.scale.drop(sport, points, isNobody(athlete));
+      if (this.run === next && byId('home').hidden) this.scale.drop(sport, points, isNobody(athlete));
     }, DROP_MS);
     if (!isOver(next)) return;
     if (!this.practice) count('finished');
@@ -344,7 +378,7 @@ class Game {
         dab('list', 'Answers', () => this.openAnswers()),
         this.practice
           ? dab('next', 'Next', () => void this.begin(startRun((this.day % THEMES.length) + 1, this.run.sides)))
-          : dab('swap', 'Other two', () => void this.begin(loadRun(this.day, otherSides(this.run.sides), this.late))),
+          : dab('swap', 'Other two', () => void this.turnTo(loadRun(this.day, otherSides(this.run.sides), this.late))),
       ]),
     );
     this.tick();
@@ -367,8 +401,11 @@ class Game {
     const extra = nextExtra(today, sides);
     if (played && extra === null) return;
     const onward = played && extra !== null
-      ? dab('next', word, () => void this.begin(loadRun(extra, sides, true)))
-      : dab('next', word, () => window.location.assign(HOME()));
+      ? dab('next', word, () => void this.turnTo(loadRun(extra, sides, true)))
+      : dab('next', word, () => {
+        forgetPlace();
+        window.location.assign(HOME());
+      });
     onward.classList.add('onward');
     this.play.querySelector('.actions')?.append(onward);
   }
@@ -403,7 +440,7 @@ class Game {
         el('h4', { text: 'Your friend named' }),
         el('ul', {}, named.map(({ athlete, answer }) =>
           el('li', { className: answer ? '' : isNobody(athlete) ? 'slow' : 'wrong' }, [
-            el('span', { text: athlete.name }),
+            el('span', { text: athlete.name, attrs: { translate: 'no' } }),
             el('b', { text: String(answer?.points ?? 0) }),
           ]),
         )),
@@ -419,7 +456,7 @@ class Game {
         el('h3', { text: this.question(sport).short }),
         el('ul', {}, shown.map(({ athlete, points }) =>
           el('li', { className: mine.has(athlete.id) ? 'mine' : '' }, [
-            el('span', { text: athlete.name }),
+            el('span', { text: athlete.name, attrs: { translate: 'no' } }),
             el('b', { text: String(points) }),
           ]),
         )),
@@ -432,6 +469,93 @@ class Game {
     byId('answers-page').scrollTop = 0;
     byId('answers-close').focus({ preventScroll: true });
     byId('game').inert = true;
+  }
+
+  /** Something is open over the game, or cannot be left. */
+  private get busy(): boolean {
+    return this.practice || ['home', 'typing', 'sports', 'invite', 'answers'].some((id) => !byId(id).hidden);
+  }
+
+  /** The first screen: what today's theme is, how far they got, and what else there is. */
+  async openHome(): Promise<void> {
+    window.clearTimeout(this.endTimer);
+    const today = dayNumber(new Date());
+    if (today !== this.today && !this.rival) {
+      forgetPlace();
+      window.location.assign(HOME());
+      return;
+    }
+    // An earlier theme they have finished is over with.
+    if (this.late && !this.rival && isOver(this.run)) await this.turnTo(loadRun(this.today, this.run.sides));
+    const { run, rival } = this;
+    const { sides } = run;
+    const over = isOver(run);
+    if (run.picks.length === 0) this.scale.pose();
+    else this.scale.fill(run.picks.map((p) => ({ sport: p.sport, points: p.answer?.points ?? 0 })));
+
+    // Each name goes up and down with its bowl.
+    const lean = leanOf(scoreOf(run).weights);
+    byId('home-sports').replaceChildren(...sides.map((sport, at) => {
+      const node = el('span', { text: sportById(sport).label });
+      node.style.setProperty('--lean', String(at ? lean : -lean));
+      node.style.setProperty('--colour', COLOUR[sport]);
+      return node;
+    }));
+    const ago = this.today - run.day;
+    const when = rival ? `A friend’s challenge: ${scoreOf(rival).total} to beat` : ago === 0 ? 'Today’s theme' : ago === 1 ? 'Yesterday’s theme' : `The theme ${ago} days ago`;
+    byId('home-theme').replaceChildren(el('small', { text: when }), el('strong', { text: themeFor(run.day).title }));
+
+    const main = over
+      ? dab('hill', 'See result', () => this.closeHome())
+      : dab('play', run.picks.length ? `Continue, ${run.picks.length} of ${PICKS}` : 'Play', () => this.closeHome());
+    main.classList.add('main');
+    byId('home-actions').replaceChildren(this.sportsDab(over) ?? el('span'), main, this.themeDab() ?? el('span'));
+
+    const { days } = streak(daysPlayed(), this.today);
+    const kept = daysPlayed().includes(this.today) ? `${days > 1 ? `${days} day streak. ` : ''}Next theme in ${untilNext(new Date())}` : null;
+    byId('home-line').textContent = kept ?? (this.late ? '' : this.keepGoing()) ?? '';
+    byId('home').hidden = false;
+    byId('game').inert = true;
+    byId('game').classList.remove('entering');
+    main.focus({ preventScroll: true });
+  }
+
+  /** Other sports, until a name is given. After a game, the two that were not on the scale. */
+  private sportsDab(over: boolean): HTMLElement | null {
+    const { sides, picks, day } = this.run;
+    if (over) return dab('swap', 'Other two', () => this.leaveFor(loadRun(day, otherSides(sides), this.late)));
+    // Once a day is finished, a new pair could be asked something already answered.
+    if (this.rival || picks.length > 0 || (!this.late && daysPlayed().includes(day))) return null;
+    return dab('swap', 'Sports', () => {
+      byId('home').hidden = true;
+      this.scale.clear();
+      this.openSports();
+    });
+  }
+
+  /** The way to an earlier theme, or from one back to today's. */
+  private themeDab(): HTMLElement | null {
+    const { sides } = this.run;
+    if (this.late) return dab('next', 'Today', () => void this.turnTo(loadRun(this.today, sides)).then(() => this.openHome()));
+    const extra = nextExtra(this.today, sides);
+    return extra === null ? null : dab('back', 'Earlier', () => this.leaveFor(loadRun(extra, sides, true)));
+  }
+
+  private leaveFor(run: Run): void {
+    void this.turnTo(run).then(() => this.showGame());
+  }
+
+  private closeHome(): void {
+    if (this.run.picks.length === 0) this.scale.clear();
+    else void this.begin(this.run);
+    this.keep();
+    this.showGame();
+  }
+
+  private showGame(): void {
+    byId('home').hidden = true;
+    byId('game').inert = false;
+    byId('game').classList.add('entering');
   }
 
   /** What somebody sees first who opens a friend's link. */
@@ -482,6 +606,7 @@ class Game {
         if (!this.practice) chooseSides(sides);
         page.classList.add('chosen');
         void Promise.all([this.open(sides), pause(CHOSEN_MS)]).then(async () => {
+          this.keep();
           page.classList.add('leaving');
           byId('game').inert = false;
           await pause(CLEAR_MS);
@@ -512,6 +637,8 @@ export interface StartOptions {
 
 /** The two sports to open with. Not `sure` for somebody new, who is asked first. */
 export function openingSides(query = window.location.search, now = new Date()): { sides: Sides; sure: boolean } {
+  const kept = keptPlace(query, dayNumber(now));
+  if (kept) return { sides: kept.sides, sure: true };
   const challenge = challengeIn(query, dayNumber(now));
   if (challenge) return { sides: challenge.sides, sure: true };
   // A plus in an address is a space.
@@ -527,11 +654,18 @@ export async function start(scale: Weighing, options: StartOptions = {}): Promis
   const today = dayNumber(now);
   count('/');
   if (daysPlayed().some((day) => day < today)) count('came back another day');
-  const challenge = practice ? null : challengeIn(query, today);
-  if (challenge) count('opened a challenge');
-  const day = practice ? wanted : (challenge?.day ?? today);
+  // Coming back from another page goes straight on. A new visit starts on the first screen.
+  const kept = practice ? null : keptPlace(query, today);
+  const back = steppedBack() && kept !== null;
+  const address = kept?.query ?? query;
+  const challenge = practice ? null : challengeIn(address, today);
+  if (challenge && !kept) count('opened a challenge');
+  const day = practice ? wanted : (kept?.day ?? challenge?.day ?? today);
   const { sides, sure } = openingSides(query, now);
-  const game = new Game(scale, day, practice, challenge, today, onTyped);
+  const game = new Game(scale, day, practice, challenge, today, address, onTyped);
   await game.open(sides);
-  if (!sure && !practice) game.openSports();
+  if (challenge) game.keep();
+  if (practice) return;
+  if (!sure) game.openSports();
+  else if (!challenge && !back) await game.openHome();
 }

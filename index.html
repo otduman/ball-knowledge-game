@@ -29,14 +29,22 @@
 
   <main id="game">
     <header>
-      <p id="brand"></p>
-      <button id="change" type="button" hidden>Change sports</button>
+      <button id="brand" type="button" translate="no"></button>
       <p id="streak" hidden></p>
       <h1 id="title"></h1>
       <p id="line"></p>
     </header>
     <div id="play"></div>
   </main>
+
+  <div id="home" role="dialog" aria-modal="true" aria-labelledby="home-name" hidden>
+    <h2 id="home-name" translate="no">Ballium</h2>
+    <p id="home-sports"></p>
+    <div id="home-theme"></div>
+    <div id="home-actions"></div>
+    <p id="home-line"></p>
+    <a class="about" href="./about.html">About and privacy</a>
+  </div>
 
   <div id="sports" role="dialog" aria-modal="true" aria-labelledby="sports-title" hidden>
     <h2 id="sports-title">Pick two sports</h2>
@@ -70,7 +78,7 @@
       <div id="seconds" role="timer" aria-label="Seconds left"></div>
     </div>
     <p id="tip" aria-live="polite"></p>
-    <ul id="matches" role="listbox" aria-label="Matching players"></ul>
+    <ul id="matches" translate="no" role="listbox" aria-label="Matching players"></ul>
   </div>
 
   <div id="answers" role="dialog" aria-modal="true" aria-labelledby="answers-title" hidden>

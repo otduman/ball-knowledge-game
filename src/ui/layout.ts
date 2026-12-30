@@ -41,7 +41,7 @@ const TALL = (geo.box.stand[1] as number) + (geo.box.stand[3] as number) - TOP;
 const ACROSS = geo.w - 2 * (geo.box.pan_football[0] as number);
 
 export function layoutFor(vw: number, vh: number): Layout {
-  const wide = vw >= 700 && vw > vh * 1.15;
+  const wide = vw >= 600 && vw > vh * 1.15;
   let zoom: number;
   if (wide) zoom = Math.max(Math.min(vh / 760, vw / 1120), Math.min(0.8, vw / 1050));
   else zoom = Math.min(vw / 390, vh / (vw > 600 ? 760 : 600));

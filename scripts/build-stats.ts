@@ -22,11 +22,11 @@ import { ATHLETES } from '../src/data/rosters';
 import { normalize, slugify } from '../src/util/text';
 import { CLUB_SOURCES } from './career-sources';
 import type { Person } from './pool';
-import { bornIn, lookUp, membersBelow, membersOf, wellKnownFootballers } from './pool';
+import { bornIn, lookUp, membersBelow, membersOf, those, wellKnownFootballers } from './pool';
 import { F1_GROUPS, F1_SOURCES, inF1 } from './read-f1';
 import { inTheUfc, NICKNAMES, UFC_GROUPS, UFC_SOURCES } from './read-ufc';
 import type { Found, Group, People, Source } from './tables';
-import { article, both, carried, flagged, person, read, rowsOf, section, YEAR } from './tables';
+import { article, both, carried, flagged, person, read, rowNames, rowsOf, section, YEAR } from './tables';
 import { pagesByTitle } from './wiki';
 
 /** NBA season templates name the year a season starts in unless told "end". */
@@ -327,7 +327,7 @@ const SOURCES: Source[] = [
     id: 'paid', sport: 'nba', repeats: 'count',
     article: 'List of highest-paid NBA players by season',
     read: (t) =>
-      [...t.matchAll(/^===\s*(\d{4})–(\d{4})\s*===$/gm)].flatMap(([heading, , end]) =>
+      [...t.matchAll(/^===\s*(\d{4})[–-](\d{4})\s*===$/gm)].flatMap(([heading, , end]) =>
         read(section(t, heading), (r) => (/\$\d|\[\[[^\n]*\[\[/.test(r) ? (end as string) : null), /^\|[^\n]*\[\[/)),
   },
   {
@@ -403,14 +403,14 @@ const SOURCES: Source[] = [
  */
 const NEVER_PLAYED: Record<string, string[]> = {
   bar: ['Takefusa Kubo', 'Mauro Icardi', 'André Onana', 'Xavi Simons', 'Keita Baldé', 'Dani Pacheco', 'Fran Mérida', 'Arnau Tenas', 'Paik Seung-ho', 'Santiago Bueno', 'Andri Guðjohnsen', 'Adam Aznou', 'Sergi Palencia'],
-  mun: ['Pierluigi Gollini', 'Danny Guthrie', 'Jack Harrison (footballer, born 1996)', 'Alex Bruce (footballer, born 1984)', 'Mats Møller Dæhli', 'Duncan Watmore'],
-  liv: ['Alexander Kačaniklić', 'David Nugent', 'Nigel Adkins'],
-  ars: ['Jonjo Shelvey', 'Jay Bothroyd', 'Hal Robson-Kanu', 'Donyell Malen', 'Dwight Gayle', 'Leon Britton', 'Nathan Tella', 'Chido Obi', 'Omari Hutchinson', 'Ovie Ejaria', 'Bradley Johnson', "Jamie O'Hara (footballer)"],
-  che: ['Declan Rice', 'Rio Ngumoha', 'Tino Livramento', 'Neil Etheridge', 'Rhian Brewster', 'Gökhan Töre', 'Marcin Bułka', 'Jermaine Beckford', 'Leroy Lita', 'Dean Furman'],
-  mci: ['Ryan Giggs', 'Jadon Sancho', 'Loris Karius', 'Jeremie Frimpong', 'Wayne Hennessey', 'Jamie Gittens', 'David Brooks (footballer)', 'Tyler Fletcher', 'Rabbi Matondo', 'Omar Rekik', 'Javairô Dilrosun', 'Carlos Forbs'],
+  mun: ['Pierluigi Gollini', 'Danny Guthrie', 'Jack Harrison (footballer, born 1996)', 'Alex Bruce (footballer, born 1984)', 'Mats Møller Dæhli', 'Duncan Watmore', 'Jack Butland', 'Álvaro Carreras', 'Sam Johnstone'],
+  liv: ['Alexander Kačaniklić', 'David Nugent', 'Nigel Adkins', 'Alou Diarra', 'Péter Gulácsi', 'Taiwo Awoniyi', 'Alex Manninger', 'Mikel San José'],
+  ars: ['Jonjo Shelvey', 'Jay Bothroyd', 'Hal Robson-Kanu', 'Donyell Malen', 'Dwight Gayle', 'Leon Britton', 'Nathan Tella', 'Chido Obi', 'Omari Hutchinson', 'Ovie Ejaria', 'Bradley Johnson', "Jamie O'Hara (footballer)", 'Jim Leighton', 'Håvard Nordtveit', 'Takuma Asano'],
+  che: ['Declan Rice', 'Rio Ngumoha', 'Tino Livramento', 'Neil Etheridge', 'Rhian Brewster', 'Gökhan Töre', 'Marcin Bułka', 'Jermaine Beckford', 'Leroy Lita', 'Dean Furman', 'Jack Cork', 'Patrick Bamford', 'Thorgan Hazard', 'Christian Atsu', 'Mario Pašalić', 'Robert Green', 'Marco Amelia'],
+  mci: ['Ryan Giggs', 'Jadon Sancho', 'Loris Karius', 'Jeremie Frimpong', 'Wayne Hennessey', 'Jamie Gittens', 'David Brooks (footballer)', 'Tyler Fletcher', 'Rabbi Matondo', 'Omar Rekik', 'Javairô Dilrosun', 'Carlos Forbs', 'Kieran Trippier', 'Róbert Mak', 'Morgan Rogers', 'Douglas Luiz', 'Teerasil Dangda', 'Pedro Porro', 'Kō Itakura', 'Aaron Mooy'],
   bay: ['Kenan Yıldız', 'Nicola Sansone', 'Roberto Soriano', 'Georg Niedermeier', 'Marco Richter'],
   psg: ['Patrice Evra', 'Abou Diaby', 'Steven Nzonzi', 'Yacine Brahimi', 'Mike Maignan', 'Abdelaziz Barrada', 'Habib Beye', 'Fodé Ballo-Touré', 'Khalilou Fadiga', 'Sébastien Corchia', 'Mory Diaw', 'Andy Diouf', 'Boubakary Soumaré', 'Dylan Batubinsika'],
-  mil: ['Enzo Maresca', 'Gianluca Pessotto', 'Fabrizio Miccoli', 'Raoul Bellanova'],
+  mil: ['Enzo Maresca', 'Gianluca Pessotto', 'Fabrizio Miccoli', 'Raoul Bellanova', 'Francesco Toldo', 'Pierre-Emerick Aubameyang', 'Davide Astori', 'Ivan Strinić', 'Matteo Pessina', 'Milos Kerkez'],
   lal: ['Dave Meyers (basketball)'],
   nyk: ['Drew Eubanks'],
   bkn: ['Darvin Ham'],
@@ -419,9 +419,16 @@ const NEVER_PLAYED: Record<string, string[]> = {
 const PLAYED: Record<string, string[]> = {
   rma: ['Enzo Zidane'],
   mil: ['Mario Gila'],
-  sas: ['Ike Diogu'],
-  bkn: ['Phil Ford (basketball)', 'Art Heyman', 'Shabazz Napier'],
-  phi: ['Kwame Brown', 'Jalen McDaniels'],
+  bay: ['Hiroki Itō (footballer, born 1999)'],
+  lal: ['Troy Brown Jr.'],
+  chi: ['Goran Dragić', 'Al-Farouq Aminu', 'Nic Claxton'],
+  bos: ['Mfiondu Kabengele'],
+  nyk: ['Julius Randle'],
+  mia: ['Josh Christopher'],
+  cle: ['Lou Amundson', "De'Andre Hunter", 'Taurean Prince', 'Johnny Egan (basketball)'],
+  sas: ['Ike Diogu', 'Tobias Harris', 'Stanley Umude', 'RaiQuan Gray'],
+  bkn: ['Phil Ford (basketball)', 'Art Heyman', 'Shabazz Napier', 'Orlando Woolridge'],
+  phi: ['Kwame Brown', 'Jalen McDaniels', 'Isaiah Mobley', 'Ariel Hukporti'],
 };
 /** Wikidata ids of these articles. Throws when one is gone. */
 const named = async (titles: readonly string[] = []) => {
@@ -436,10 +443,28 @@ const named = async (titles: readonly string[] = []) => {
 /** Mistakes in Wikipedia's categories and in Wikidata, by question. */
 const WRONG: Record<string, string[]> = {
   ufclatin: ['Justin Gaethje', 'Kenny Florian'],
+  // Born in America, and in France's islands and Guiana, which Wikidata files under France.
+  fromeurope: ['Kendall Gill', 'Bobby Jackson', 'Emanuel Terry', 'Ronny Turiaf', 'Rodrigue Beaubois', 'Mickaël Gelabale', 'Damien Inglis'],
+  // Born in Iran, Brazil, Pennsylvania and Maine, whatever Wikidata says.
+  ufcafrica: ['Kamal Shalorus'],
+  ufcsoviet: ['Priscila Cachoeira', 'Katlyn Cerminara'],
+  ufcbritish: ['Emily Kagan'],
   ufcwrestler: ['Ilia Topuria', 'Tatiana Suarez'],
 };
 const MISSING: Record<string, string[]> = {
-  ufcactor: ['Francis Ngannou'],
+  f1family: ['Jody Scheckter', 'Ian Scheckter', 'Reg Parnell', 'Tim Parnell', 'André Pilette', 'Teddy Pilette', 'Dick Rathmann', 'Jim Rathmann', 'Peter Whitehead (racing driver)', 'Graham Whitehead'],
+  ufcolympic: ['Robelis Despaigne'],
+  // Each has a part in a film or a series on their own article.
+  ufcactor: ['Francis Ngannou', 'Kazushi Sakuraba', 'Wanderlei Silva', 'Dan Henderson', 'Brandon Vera', 'Holly Holm', 'Miesha Tate', 'Cris Cyborg', 'Cub Swanson', 'The Korean Zombie', 'Brendan Schaub', 'Chris Weidman', 'Stipe Miocic', 'Joanna Jędrzejczyk', 'Valentina Shevchenko', 'Marco Ruas', 'David Loiseau', 'Yves Edwards', 'Josh Thomson', 'Ruslan Magomedov', 'Albert Tumenov', 'Elias Theodorou', 'Rich Clementi'],
+  ufcwrestler: ['Mark Hunt', 'Kimo Leopoldo', 'Frank Mir', 'Junior dos Santos', 'Andrei Arlovski', 'Genki Sudo', 'Emmanuel Yarbrough', 'Elvis Sinosic', 'Rolles Gracie Jr.', 'Paige VanZant'],
+  fromafrica: ['Mouhamed Gueye', 'Ousmane Cisse', 'Julius Nwosu'],
+  fromeurope: ['D. J. Stephens', 'Nat Hickey', 'Juwan Morgan'],
+};
+
+/** Everybody named in the tables of these sections. Categories wait for somebody to add the newest. */
+const listed = async (title: string, ...headings: string[]): Promise<People> => {
+  const { text } = await article(title);
+  return new Set([...(await pagesByTitle(headings.flatMap((h) => rowNames(section(text, h))))).values()].flatMap((p) => p.qid ?? []));
 };
 
 /** Everybody who played for a club, from the men's categories. */
@@ -475,14 +500,14 @@ const GROUPS: Group[] = [
   { id: 'old2', sport: 'nba', from: 'Categories: players of the Los Angeles Lakers, Boston Celtics, Chicago Bulls, New York Knicks', who: () => twoOf('lal', 'bos', 'chi', 'nyk') },
   { id: 'england2', sport: 'football', from: 'Categories: players of Manchester United, Liverpool, Arsenal, Chelsea, Manchester City', who: () => twoOf('mun', 'liv', 'ars', 'che', 'mci') },
   { id: 'champs2', sport: 'nba', from: 'Categories: players of the Golden State Warriors, Miami Heat, Cleveland Cavaliers, San Antonio Spurs', who: () => twoOf('gsw', 'mia', 'cle', 'sas') },
-  { id: 'plboss', sport: 'football', from: 'Category: Premier League managers', who: () => membersOf('Premier League managers'), playersOnly: true },
+  { id: 'plboss', sport: 'football', from: 'Category: Premier League managers', who: async () => new Set([...(await membersOf('Premier League managers')), ...(await listed('List of Premier League managers', '==Managers=='))]), playersOnly: true },
   { id: 'nbaboss', sport: 'nba', from: 'Category: NBA head coaches by team', who: async () => both(await membersBelow('NBA head coaches by team', 1), await inTheNba()) },
   { id: 'wcwin', sport: 'football', from: 'Category: FIFA World Cup–winning players', who: () => membersOf('FIFA World Cup–winning players') },
   { id: 'gold', sport: 'nba', from: 'Category: Olympic gold medalists for the United States in basketball', who: async () => both(await membersOf('Olympic gold medalists for the United States in basketball'), await inTheNba()) },
   { id: 'clwin', sport: 'football', from: 'Category: UEFA Champions League–winning players', who: () => membersOf('UEFA Champions League–winning players') },
-  { id: 'allstar', sport: 'nba', from: 'Category: NBA All-Stars', who: () => membersOf('NBA All-Stars') },
-  { id: 'enghof', sport: 'football', from: 'Category: English Football Hall of Fame inductees', who: () => membersOf('English Football Hall of Fame inductees'), playersOnly: true },
-  { id: 'hof', sport: 'nba', from: 'Category: Naismith Memorial Basketball Hall of Fame inductees', who: async () => both(await membersOf('Naismith Memorial Basketball Hall of Fame inductees'), await inTheNba()) },
+  { id: 'allstar', sport: 'nba', from: 'Category: NBA All-Stars, and the list of them', who: async () => new Set([...(await membersOf('NBA All-Stars')), ...(await listed('List of NBA All-Stars', '== List =='))]) },
+  { id: 'enghof', sport: 'football', from: 'Category: English Football Hall of Fame inductees', who: async () => new Set([...(await membersOf('English Football Hall of Fame inductees')), ...(await listed('English Football Hall of Fame', '===Men===', '===Managers==='))]), playersOnly: true },
+  { id: 'hof', sport: 'nba', from: 'Category: Naismith Memorial Basketball Hall of Fame inductees', who: async () => both(new Set([...(await membersOf('Naismith Memorial Basketball Hall of Fame inductees')), ...(await listed('List of players in the Naismith Memorial Basketball Hall of Fame', '==Players=='))]), await inTheNba()) },
   { id: 'eurowin', sport: 'football', from: 'Category: UEFA European Championship–winning players', who: () => membersOf('UEFA European Championship–winning players') },
   { id: 'fromeurope', sport: 'nba', from: 'Wikidata place of birth', who: async () => bornIn('europe', await inTheNba()) },
   { id: 'plafrica', sport: 'football', from: 'Category: Premier League players, Wikidata place of birth', who: async () => bornIn('africa', await inThePremierLeague()) },
@@ -640,7 +665,9 @@ async function main(): Promise<void> {
   }
   const today = new Date().toISOString().slice(0, 10);
   for (const { group, who } of groups) {
-    const left = [...who].filter((q) => !group.playersOnly || !notPlayers.has(q));
+    // Of somebody who is better known as a manager Wikidata may say only that. A position on the pitch tells.
+    const played = group.playersOnly ? await those([...who].filter((q) => notPlayers.has(q)), '{ ?p p:P106/ps:P106 wd:Q937857 } UNION { ?p wdt:P413 [] }') : who;
+    const left = [...who].filter((q) => !group.playersOnly || !notPlayers.has(q) || played.has(q));
     const places = left.map((q) => at.get(`${group.sport} ${q}`)).filter((i): i is number => i !== undefined).sort((a, b) => a - b);
     out[group.id] = { source: group.from, asOf: today, who: places };
     console.log(`${group.id}: ${who.size} people, ${places.length} in the game`);

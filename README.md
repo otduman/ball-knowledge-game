@@ -22,8 +22,13 @@ A shared result is a challenge: its link holds the five names in code
 ([src/engine/challenge.ts](src/engine/challenge.ts)), so a friend gets the same theme and the same
 two sports, and both scores at the end. A link from an earlier day still works.
 
-Each name has a minute, `SECONDS` in [src/ui/clock.ts](src/ui/clock.ts), which starts when the search
-opens. A name lost to the clock is saved as `nobody` and scores nothing.
+A visit starts on the first screen, which leads on to an unfinished game, other sports or an earlier
+theme. Somebody new picks two sports instead, and a challenge or the way back from the About page goes
+straight to the game.
+
+The first name has a minute and each one after that five seconds less, `SECONDS` in
+[src/ui/clock.ts](src/ui/clock.ts). The clock runs while the search is open. A name lost to it is
+saved as `nobody` and scores nothing.
 
 After today's game, "More" opens the themes of the last few days, `EXTRA_GAMES` in
 [src/engine/daily.ts](src/engine/daily.ts). Only a day played on the day counts for the streak, which
