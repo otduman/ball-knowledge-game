@@ -162,8 +162,8 @@ describe('the game on the page', () => {
     const [football, nba] = scoreOf(loadRun(1)).weights;
     expect(scale.ranked).toEqual([Number(total), football > nba ? 'football' : 'nba']);
     expect(text('#line')).toContain('estimate');
-    expect(text('.next')).toContain('1 day streak');
-    expect(text('.next')).toContain('Next in 12h');
+    expect(text('#streak')).toBe('1 day streak');
+    expect(text('.until')).toContain('Next in 12h');
     const title = text('#title');
     await mount();
     expect(scale.filled).toBe(5);
@@ -221,7 +221,7 @@ describe('the game on the page', () => {
     for (const i of [0, 1, 2]) name('f1', answer('f1', i));
     for (const i of [0, 1]) name('ufc', answer('ufc', i));
     vi.advanceTimersByTime(4000);
-    expect(text('.next')).toContain('1 day streak');
+    expect(text('#streak')).toBe('1 day streak');
     await swap();
     expect(text('.score strong')).toBe(first);
   });
@@ -230,6 +230,59 @@ describe('the game on the page', () => {
     playAll();
     vi.advanceTimersByTime(13 * 3600_000);
     expect(text('.actions .dab:last-child')).toBe('New theme');
+  });
+
+  const DAY = 24 * 3600_000;
+  /** Plays the best known answers of a day. */
+  const playDay = (day: number) => {
+    const known = (sport: SportId, at: number) => name(sport, answersTo(themeFor(day)[sport])[at]?.athlete.name ?? '');
+    for (const at of [0, 1, 2]) known('football', at);
+    for (const at of [0, 1]) known('nba', at);
+    vi.advanceTimersByTime(4000);
+  };
+
+  it('keeps a streak going past one missed day, and says so', async () => {
+    playDay(1);
+    vi.setSystemTime(EPOCH_UTC + 1.5 * DAY);
+    await mount();
+    expect(text('.foot')).toBe('Finish for a 2 day streak');
+    playDay(2);
+    vi.setSystemTime(EPOCH_UTC + 3.5 * DAY);
+    await mount();
+    expect(text('.foot')).toBe('Missed day forgiven. Finish for a 3 day streak');
+    playDay(4);
+    expect(text('#streak')).toBe('3 day streak');
+    vi.setSystemTime(EPOCH_UTC + 9.5 * DAY);
+    await mount();
+    expect(text('.foot')).toContain('Press a plus');
+    playDay(10);
+    expect(text('#streak')).toBe('1 day streakBest: 3');
+  });
+
+  it('offers earlier themes after today, latest first, which do not count towards a streak', async () => {
+    vi.setSystemTime(EPOCH_UTC + 2.5 * DAY);
+    await mount();
+    playDay(3);
+    const more = async () => {
+      expect(text('.actions .onward')).toBe('More');
+      $('.actions .onward')?.click();
+      await vi.advanceTimersByTimeAsync(10);
+    };
+    await more();
+    expect(text('#title')).toBe(themeFor(2).title);
+    expect($('#change')?.hidden).toBe(false);
+    expect($('#streak')?.hidden).toBe(true);
+    playDay(2);
+    expect(text('#streak')).toBe('1 day streak');
+    await more();
+    expect(text('#title')).toBe(themeFor(1).title);
+    playDay(1);
+    // Day 1 is as far back as there is.
+    expect($('.actions .onward')).toBeNull();
+    await mount();
+    expect(text('#brand')).toContain('No. 3');
+    expect($('.score')).not.toBeNull();
+    expect(text('#streak')).toBe('1 day streak');
   });
 
   it('does not save or count practice, and moves on to the next theme', async () => {
@@ -319,7 +372,8 @@ describe('a challenge from a friend', () => {
     playRare();
     expect(text('#title')).toBe('You win');
     expect(text('.actions .dab:last-child')).toBe('New theme');
-    expect(document.querySelectorAll('.actions .dab')).toHaveLength(3);
+    expect(document.querySelectorAll('.actions .dab')).toHaveLength(4);
+    expect($('#streak')?.hidden).toBe(true);
     await mount(query(friendsRun(1)));
     expect(text('#title')).toBe('You win');
     // Back at the start page they are still new: asked for two sports, on today's theme.

@@ -46,6 +46,7 @@ describe('a challenge link', () => {
     const [me, them] = [scoreOf(mine).total, scoreOf(theirs).total];
     expect(challengeText(mine, HOME, null)).toContain('Can you beat me?');
     expect(challengeText(mine, HOME, theirs)).toContain(`I ${me > them ? 'won' : 'lost'} ${me} to ${them}`);
+    expect(challengeText(mine, HOME, null, 5).split('\n')[0]).toContain('🔥5');
     for (const p of mine.picks) expect(challengeText(mine, HOME, theirs)).not.toContain(p.athlete.name);
   });
 });

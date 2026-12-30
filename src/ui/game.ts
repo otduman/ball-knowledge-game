@@ -5,7 +5,7 @@ import { PLAYERS } from '../data/players';
 import type { Sides } from '../data/sports';
 import { FIRST_SIDES, otherSides, sidesOf, sportById, SPORTS } from '../data/sports';
 import type { SportId } from '../data/types';
-import { dayNumber, streak, untilNext } from '../engine/calendar';
+import { bestStreak, dayNumber, streak, untilNext } from '../engine/calendar';
 import { challengeIn, challengeText, comparable, duelOf } from '../engine/challenge';
 import type { Run, Verdict } from '../engine/daily';
 import {
@@ -17,6 +17,7 @@ import {
   isOver,
   lighterSide,
   loadRun,
+  nextExtra,
   pick,
   PICKS,
   questionFor,
@@ -104,8 +105,8 @@ class Game {
     private readonly practice: boolean,
     /** A friend's finished run to beat. */
     private readonly challenge: Run | null,
-    /** The challenge is from a day gone by. */
-    private readonly late: boolean,
+    /** The day it was when the page opened. */
+    private readonly today: number,
     onTyped: () => void,
   ) {
     this.run = startRun(day);
@@ -133,6 +134,11 @@ class Game {
   async open(sides: Sides): Promise<void> {
     await this.begin(this.practice ? startRun(this.day, sides) : loadRun(this.day, sides, this.late));
     if (this.rival && this.run.picks.length === 0) this.openInvite();
+  }
+
+  /** An earlier day, from a friend or for more to play. It adds nothing to a streak. */
+  private get late(): boolean {
+    return !this.practice && this.day < this.today;
   }
 
   /** The friend's run, while the page shows the same day and sports. */
@@ -165,7 +171,8 @@ class Game {
     byId('stage').classList.toggle('ended', this.ended);
     byId('brand').textContent = this.practice ? 'Ballium · Practice' : `Ballium · No. ${this.day}`;
     // Once a day is finished, a new pair could be asked something already answered.
-    byId('change').hidden = this.rival !== null || this.ended || this.run.picks.length > 0 || (!this.practice && daysPlayed().includes(this.day));
+    byId('change').hidden = this.rival !== null || this.ended || this.run.picks.length > 0 || (!this.practice && !this.late && daysPlayed().includes(this.day));
+    this.tellStreak();
     if (this.ended) return this.renderEnd();
 
     byId('scale').setAttribute('aria-label', 'A painted balance scale. It tips toward the sport you have named rarer players for.');
@@ -224,7 +231,7 @@ class Game {
     const made = this.run.picks;
     const open = this.run.sides.filter((sport) => canPick(this.run, sport));
     let hint = '';
-    if (made.length === 0) hint = 'Press a plus to name a player';
+    if (made.length === 0) hint = this.keepGoing() ?? 'Press a plus to name a player';
     else if (open.length === 1) hint = `Your last name has to be ${sportById(open[0] as SportId).one}`;
     if (hint) return el('p', { className: 'foot', text: hint });
 
@@ -236,6 +243,24 @@ class Game {
       return dot;
     });
     return el('div', { className: 'foot', attrs: { role: 'img', 'aria-label': `${made.length} of ${PICKS} names used` } }, dots);
+  }
+
+  /** What finishing today does for a streak. Null when there is none to keep. */
+  private keepGoing(): string | null {
+    if (this.practice || this.late) return null;
+    const { days, atRisk } = streak(daysPlayed(), this.day);
+    if (days === 0 || daysPlayed().includes(this.day)) return null;
+    return `${atRisk ? 'Missed day forgiven. ' : ''}Finish for a ${days + 1} day streak`;
+  }
+
+  /** The streak on a paper tag, once a game is over. */
+  private tellStreak(): void {
+    const played = this.ended && !this.practice ? daysPlayed() : [];
+    const { days } = streak(played, this.today);
+    const best = bestStreak(played);
+    const tag = byId('streak');
+    tag.hidden = days === 0;
+    tag.replaceChildren(el('b', { text: `${days} day streak` }), best > days ? `Best: ${best}` : '');
   }
 
   private name(sport: SportId, athlete: Player): void {
@@ -301,32 +326,39 @@ class Game {
         ]),
         sum(1),
       ]),
-      el('p', { className: 'advice', text: verdict.next }),
+      el('p', { className: 'advice' }, [el('span', { text: verdict.next }), el('span', { className: 'until' })]),
       el('div', { className: 'actions' }, [
         dab('share', this.shareWord, (label) => void this.share(label)),
         dab('list', 'Answers', () => this.openAnswers()),
         this.practice
           ? dab('next', 'Next', () => void this.begin(startRun((this.day % THEMES.length) + 1, this.run.sides)))
-          : this.late
-            ? ''
-            : dab('swap', 'Other two', () => void this.begin(loadRun(this.day, otherSides(this.run.sides)))),
-        ...(this.practice ? [] : [el('p', { className: 'next' })]),
+          : dab('swap', 'Other two', () => void this.begin(loadRun(this.day, otherSides(this.run.sides), this.late))),
       ]),
     );
     this.tick();
   }
 
-  /** Says when the next theme comes, and offers it once it is here. */
+  /** Says when the next theme comes. Offers today's until it has been played, and after that an earlier one. */
   private tick(): void {
-    const next = this.play.querySelector('p.next');
-    if (!next) return;
+    const next = this.play.querySelector('.until');
+    if (!next || this.practice) return;
     const now = new Date();
-    if (dayNumber(now) !== this.day) {
-      next.replaceWith(dab('next', 'New theme', () => window.location.assign(HOME())));
-      return;
-    }
-    const days = streak(daysPlayed(), this.day);
-    next.replaceChildren(el('b', { text: days === 1 ? '1 day streak' : `${days} days in a row` }), `Next in ${untilNext(now)}`);
+    const today = dayNumber(now);
+    const played = daysPlayed().includes(today);
+    next.textContent = played ? `Next in ${untilNext(now)}` : '';
+
+    const word = played ? 'More' : 'New theme';
+    const last = this.play.querySelector('.actions .onward');
+    if (last?.textContent === word) return;
+    last?.remove();
+    const { sides } = this.run;
+    const extra = nextExtra(today, sides);
+    if (played && extra === null) return;
+    const onward = played && extra !== null
+      ? dab('next', word, () => void this.begin(loadRun(extra, sides, true)))
+      : dab('next', word, () => window.location.assign(HOME()));
+    onward.classList.add('onward');
+    this.play.querySelector('.actions')?.append(onward);
   }
 
   private get shareWord(): string {
@@ -336,7 +368,7 @@ class Game {
 
   /** The phone's own share sheet where there is one, or a copy to paste. */
   private async share(label: HTMLElement): Promise<void> {
-    const text = this.practice ? shareText(this.run, HOME()) : challengeText(this.run, HOME(), this.rival);
+    const text = this.practice ? shareText(this.run, HOME()) : challengeText(this.run, HOME(), this.rival, this.late ? 0 : streak(daysPlayed(), this.day).days);
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       try {
         return await navigator.share({ text });
@@ -475,7 +507,7 @@ export async function start(scale: Weighing, options: StartOptions = {}): Promis
   if (challenge) count('opened a challenge');
   const day = practice ? wanted : (challenge?.day ?? today);
   const { sides, sure } = openingSides(query, now);
-  const game = new Game(scale, day, practice, challenge, day < today && !practice, onTyped);
+  const game = new Game(scale, day, practice, challenge, today, onTyped);
   await game.open(sides);
   if (!sure && !practice) game.openSports();
 }

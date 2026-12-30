@@ -46,6 +46,9 @@ button:focus-visible { outline: 2px solid var(--paper); outline-offset: 4px; }
 header { padding: 14px 24px 0; }
 #brand { font-size: 19px; font-weight: 700; color: #efe6cfd9; }
 #change { position: absolute; right: 18px; top: 8px; padding: 6px; font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #efe6cf77; }
+/* A streak, on the same paper as the ×2. */
+#streak { position: absolute; right: 18px; top: 9px; display: flex; align-items: baseline; gap: 8px; font-size: 15px; font-weight: 700; }
+#streak b { order: 1; padding: 3px 8px 2px; background: var(--paper); color: #14100f; font: 400 24px/1 var(--poster); text-transform: uppercase; rotate: 2.5deg; animation: stamp .35s .5s backwards; }
 #title { margin-top: 4px; font-size: 62px; line-height: .86; text-shadow: 0 2px 0 #0008; }
 #line { margin-top: 5px; font-size: 18px; color: #efe6cfdd; text-shadow: 0 1px 3px #0009; }
 #play { padding: 0 18px 14px; }
@@ -106,17 +109,18 @@ header { padding: 14px 24px 0; }
 .dab i { position: relative; width: 60px; height: 60px; background: center / 72px no-repeat; transition: transform .15s; }
 .dab:nth-child(2) i { transform: rotate(70deg); }
 .dab:nth-child(3) i { transform: rotate(150deg); }
+.dab:nth-child(4) i { transform: rotate(230deg); }
 .dab i::before { content: ''; position: absolute; inset: 18px; background: center / contain no-repeat; }
 .dab:nth-child(2) i::before { transform: rotate(-70deg); }
 .dab:nth-child(3) i::before { transform: rotate(-150deg); }
+.dab:nth-child(4) i::before { transform: rotate(-230deg); }
 .dab .share::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 18V3M8 8l6-6 6 6M4 16v9h20v-9'/%3E%3C/svg%3E"); }
 .dab .list::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h22M3 14h22M3 23h22'/%3E%3C/svg%3E"); }
 .dab .swap::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h19M17 3l6 6-6 6M24 20H5M11 14l-6 6 6 6'/%3E%3C/svg%3E"); }
 .dab .next::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28' fill='none' stroke='%2314100f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 14h21M15 5l9 9-9 9'/%3E%3C/svg%3E"); }
 .dab:hover i { scale: 1.07; }
 .dab:active i { scale: .92; }
-p.next { font-size: 15px; line-height: 1.15; text-align: left; color: #efe6cfcc; }
-p.next b { display: block; color: var(--paper); }
+.until:not(:empty)::before { content: ' · '; }
 .ended header, .ended #play { animation: arrive .5s; }
 @keyframes arrive { from { opacity: 0; } }
 
@@ -255,6 +259,8 @@ p.next b { display: block; color: var(--paper); }
 .wide header { position: absolute; left: 56px; top: 36px; width: 330px; padding: 0; }
 .wide #brand { font-size: 26px; color: var(--paper); }
 .wide #change { left: 0; right: auto; top: calc(100% + 14px); padding: 4px 0; font-size: 21px; }
+.wide #streak { left: 0; right: auto; top: calc(100% + 18px); gap: 14px; font-size: 21px; white-space: nowrap; }
+.wide #streak b { order: 0; font-size: 34px; rotate: -2.5deg; }
 .wide #sports h2 { font-size: 92px; }
 .wide #sports p { font-size: 26px; }
 .wide #sport-list { grid-template-columns: repeat(4, 190px); margin-top: 40px; }
@@ -303,7 +309,8 @@ p.next b { display: block; color: var(--paper); }
 .wide .advice { position: absolute; right: 56px; top: 252px; width: 270px; margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; color: var(--paper); text-align: right; text-wrap: balance; }
 .wide .actions { position: absolute; left: 50%; bottom: 14px; gap: 30px; white-space: nowrap; transform: translateX(-50%); }
 .wide .dab { font-size: 21px; }
-.wide p.next { font-size: 20px; text-align: left; color: var(--paper); }
+.wide .until { display: block; margin-top: 8px; }
+.wide .until::before { display: none; }
 
 .wide #typing { padding: 110px calc(50% - 340px) 0; }
 .wide #typing-close { right: calc(50% - 352px); top: 110px; }
@@ -330,6 +337,8 @@ p.next b { display: block; color: var(--paper); }
 .short header { top: 20px; }
 .short #title { margin-top: 4px; font-size: 54px; }
 .short #line { margin-top: 6px; font-size: 22px; }
+.short #streak { top: calc(100% + 10px); font-size: 19px; }
+.short #streak b { font-size: 26px; }
 .short .side, .short .sum { bottom: 18px; }
 .short .question { margin: 8px 0 4px; font-size: 34px; }
 .short .names { font-size: 21px; line-height: 1.15; }

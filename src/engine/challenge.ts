@@ -65,10 +65,10 @@ export function duelOf(mine: Run, theirs: Run): Verdict {
 }
 
 /** What goes to a friend: a dare, or after their challenge, how it went. */
-export function challengeText(run: Run, home: string, rival: Run | null): string {
+export function challengeText(run: Run, home: string, rival: Run | null, days = 0): string {
   const link = challengeLink(run, home);
-  if (!rival) return shareText(run, `Can you beat me?\n${link}`);
+  if (!rival) return shareText(run, `Can you beat me?\n${link}`, { days });
   const [me, them] = [scoreOf(run).total, scoreOf(rival).total];
   const result = me === them ? `we drew at ${me}` : `I ${me > them ? 'won' : 'lost'} ${me} to ${them}`;
-  return shareText(run, `See how we compare:\n${link}`, result);
+  return shareText(run, `See how we compare:\n${link}`, { result, days });
 }

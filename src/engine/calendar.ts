@@ -14,17 +14,34 @@ export function untilNext(date: Date): string {
   return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+/** After a missed day is forgiven, the next one is only forgiven this many days away. */
+const FORGIVEN_EVERY = 7;
+
+export interface Streak {
+  /** Days played. A forgiven day does not break it, but is not counted either. */
+  days: number;
+  /** Yesterday was missed and forgiven: today has to be played. */
+  atRisk: boolean;
+}
+
 /**
- * Days played in a row. A streak survives a today that has not been played yet;
- * it only breaks once a whole day has gone by.
+ * Days played in a row, forgiving one missed day a week. A streak survives a
+ * today that has not been played yet.
  */
-export function streak(days: readonly number[], today: number): number {
-  const played = new Set(days);
-  let day = played.has(today) ? today : today - 1;
-  let n = 0;
-  while (played.has(day)) {
-    n++;
-    day--;
+export function streak(played: readonly number[], today: number): Streak {
+  const on = new Set(played);
+  let day = on.has(today) ? today : today - 1;
+  let forgiven = Infinity;
+  let days = 0;
+  for (; ; day--) {
+    if (on.has(day)) days++;
+    else if (on.has(day - 1) && forgiven - day >= FORGIVEN_EVERY) forgiven = day;
+    else break;
   }
-  return n;
+  return { days, atRisk: forgiven === today - 1 && !on.has(today) };
+}
+
+/** The longest streak so far. */
+export function bestStreak(played: readonly number[]): number {
+  return Math.max(0, ...played.map((day) => streak(played, day).days));
 }

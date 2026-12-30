@@ -161,7 +161,7 @@ export function verdictOf(score: Score): Verdict {
 const TIER_MARKS = ['🟩', '🟦', '🟪', '🟨'];
 
 /** Never names an answer, so posting it cannot spoil the day. */
-export function shareText(run: Run, link: string, result?: string): string {
+export function shareText(run: Run, link: string, { result, days = 0 }: { result?: string; days?: number } = {}): string {
   const score = scoreOf(run);
   const marks = run.sides.map(
     (sport, side) =>
@@ -169,7 +169,7 @@ export function shareText(run: Run, link: string, result?: string): string {
         .map((p) => (p.answer ? TIER_MARKS[tierOf(p.answer.points)] : '⬜'))
         .join('')}`,
   );
-  return [`Ballium No. ${run.day}: ${result ?? `${score.total} points, ${verdictOf(score).title}`}`, ...marks, link].join('\n').trim();
+  return [`Ballium No. ${run.day}: ${result ?? `${score.total} points, ${verdictOf(score).title}`}${days > 1 ? ` 🔥${days}` : ''}`, ...marks, link].join('\n').trim();
 }
 
 /* ---- kept in the browser ---- */
@@ -229,6 +229,20 @@ export function daysPlayed(only?: Sides): number[] {
     return Number(day) > 0 && sides && isOver(loadRun(Number(day), sides)) ? [Number(day)] : [];
   });
   return [...new Set(days)];
+}
+
+/**
+ * How many earlier themes can be played after today's, free for now. This many
+ * is every other theme once: the oldest is the one that comes round tomorrow.
+ */
+export const EXTRA_GAMES = THEMES.length - 1;
+
+/** The latest earlier day not finished with these sports. Null once they have all been played. */
+export function nextExtra(today: number, sides: Sides): number | null {
+  for (let day = today - 1; day >= Math.max(1, today - EXTRA_GAMES); day--) {
+    if (!isOver(loadRun(day, sides, true))) return day;
+  }
+  return null;
 }
 
 const SIDES_KEY = 'bk:sides:v1';
