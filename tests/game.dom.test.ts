@@ -285,6 +285,19 @@ describe('the game on the page', () => {
     expect(text('#streak')).toBe('1 day streak');
   });
 
+  it('goes no further back than five days', async () => {
+    vi.setSystemTime(EPOCH_UTC + 19.5 * DAY);
+    await mount();
+    playDay(20);
+    for (const day of [19, 18, 17, 16, 15]) {
+      $('.actions .onward')?.click();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(text('#brand')).toContain(`No. ${day}`);
+      playDay(day);
+    }
+    expect($('.actions .onward')).toBeNull();
+  });
+
   it('does not save or count practice, and moves on to the next theme', async () => {
     await mount('?try=1');
     playAll();

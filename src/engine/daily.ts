@@ -231,13 +231,10 @@ export function daysPlayed(only?: Sides): number[] {
   return [...new Set(days)];
 }
 
-/**
- * How many earlier themes can be played after today's, free for now. This many
- * is every other theme once: the oldest is the one that comes round tomorrow.
- */
-export const EXTRA_GAMES = THEMES.length - 1;
+/** How many days back the themes can still be played after today's, with any two sports. */
+export const EXTRA_GAMES = 5;
 
-/** The latest earlier day not finished with these sports. Null once they have all been played. */
+/** The latest of those days not finished with these sports. Null once they have all been played. */
 export function nextExtra(today: number, sides: Sides): number | null {
   for (let day = today - 1; day >= Math.max(1, today - EXTRA_GAMES); day--) {
     if (!isOver(loadRun(day, sides, true))) return day;

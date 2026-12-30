@@ -22,7 +22,7 @@ A shared result is a challenge: its link holds the five names in code
 ([src/engine/challenge.ts](src/engine/challenge.ts)), so a friend gets the same theme and the same
 two sports, and both scores at the end. A link from an earlier day still works.
 
-After today's game, "More" opens earlier themes, up to `EXTRA_GAMES` of them in
+After today's game, "More" opens the themes of the last few days, `EXTRA_GAMES` in
 [src/engine/daily.ts](src/engine/daily.ts). Only a day played on the day counts for the streak, which
 forgives one missed day a week ([src/engine/calendar.ts](src/engine/calendar.ts)).
 
