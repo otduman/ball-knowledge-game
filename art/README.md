@@ -18,7 +18,8 @@ Made with Blender 5.2 and Python 3.12 (numpy, opencv-python, Pillow).
 - `scale.py` is the 3D model and its lights; `pieces.py` loads it and renders the pieces.
 - Each moving piece is painted three times. The page swaps between them so the picture
   is never quite still.
-- Everything is painted for the left side. The page mirrors it for the right.
+- The bowls are painted for the left side and mirrored by the page for the right. The grounds are not:
+  each sport has a `_right` one of its own, or the two halves would look like one folded over.
 - The grounds come in two shapes, `tall` and `wide`, with the dark parts where the words go.
 
 A new sport needs a ball and colours in `pieces.py`, and colours in `paint.py`

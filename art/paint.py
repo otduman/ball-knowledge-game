@@ -73,28 +73,36 @@ SHAPE=dict(
     marks=((60,470,-.62,7,80,3),(90,1180,-.45,7,56,2),(700,150,1.0,4,46,'#d8caa2'),(300,1000,-.5,5,34,1)),scale=.867),
   wide=dict(W=2080,H=1170,dark=(.66,1.02),shade=((.25,.70),(.14,.09)),low=.62,glow=((.30,.36),(.20,.26)),mid=((.5,.45),(.09,.34)),
     marks=((40,640,-.5,7,84,3),(520,760,-.45,7,58,2),(800,120,1.0,4,50,'#d8caa2'),(660,960,-.5,5,40,1)),scale=.9))
+# The right-hand side is a painting of its own, not the left one turned round: other
+# planes, other light, and loose strokes that lean the same way as those on the left.
+# Football always comes first, so it needs none.
+RIGHT=dict(
+  tall=dict(shade=((.80,.50),(.30,.055)),low=(.90,.60),glow=((.80,.33),(.30,.17)),mid=((.46,.30),(.15,.14)),
+    marks=((770,690,-.62,6,74,3),(610,1330,-.5,6,50,2),(870,400,.95,3,40,'#d8caa2'),(560,480,-.5,4,32,1))),
+  wide=dict(shade=((.77,.74),(.14,.09)),low=(.86,.52),glow=((.74,.30),(.22,.24)),mid=((.52,.52),(.10,.30)),
+    marks=((1500,300,-.5,6,72,3),(1690,700,-.42,6,54,2),(1200,1040,-.6,4,42,'#d8caa2'),(2010,520,-.5,5,44,1))))
 def ground(job):
-    sport,shape=job; P=SHAPE[shape]; W,H=P['W'],P['H']; base,glow,acc,hot=GROUND[sport]; ref=np.zeros((H,W,3),np.float32); C=Canvas(ref,np.ones((H,W),np.float32),5,ground='#1b1513')
-    yy,xx=np.mgrid[0:H,0:W].astype(np.float32); u,v=xx/W,yy/H; wob=(C.noise(230,1)-.5)*.42+(C.noise(80,2)-.5)*.16
+    sport,shape,right=job; P={**SHAPE[shape],**(RIGHT[shape] if right else dict(low=(.12,SHAPE[shape]['low'])))}; k0=50 if right else 0; W,H=P['W'],P['H']; base,glow,acc,hot=GROUND[sport]; ref=np.zeros((H,W,3),np.float32); C=Canvas(ref,np.ones((H,W),np.float32),5+k0,ground='#1b1513')
+    yy,xx=np.mgrid[0:H,0:W].astype(np.float32); u,v=xx/W,yy/H; wob=(C.noise(230,1+k0)-.5)*.42+(C.noise(80,2+k0)-.5)*.16
     blob=lambda c,r,k: np.clip(np.exp(-(((u-c[0])/r[0])**2+((v-c[1])/r[1])**2)+wob*k),0,1)
     bg=ref+hexc('#15191b'); bg=lay(bg,base,sm(1.25,.1,v+wob*.5)*.97)
-    bg=lay(bg,glow,blob(*P['glow'],1.6)*.85); bg=lay(bg,acc,blob((.12,P['low']),(.3,.08),2.)*.5)
+    bg=lay(bg,glow,blob(*P['glow'],1.6)*.85); bg=lay(bg,acc,blob(P['low'],(.3,.08),2.)*.5)
     bg=lay(bg,'#cdbf9b',blob(*P['mid'],-2.2)*.75)
     (a,b),(p,q)=P['shade']; bg=lay(bg,'#100e0f',np.clip(1.2-np.hypot((u-a)/p,(v-b)/q)+wob*.8,0,1)*.6)
     bg=lay(bg,'#0d1011',sm(*P['dark'],v+wob*.35)*.94); bg=lay(bg,'#0d1011',sm(.13,.0,v+wob*.25)*.85)
     # hard planes, each with one tone and one direction
-    pr=np.random.default_rng(21); NP=60; m=min(W,H); cp=np.c_[pr.random(NP)*W/m,pr.random(NP)*H/m]; best=np.full((H,W),9e9,np.float32); idx=np.zeros((H,W),np.int32); wx=xx/m+(C.noise(60,31)-.5)*.04; wy=yy/m+(C.noise(60,32)-.5)*.04
+    pr=np.random.default_rng(21+k0); NP=60; m=min(W,H); cp=np.c_[pr.random(NP)*W/m,pr.random(NP)*H/m]; best=np.full((H,W),9e9,np.float32); idx=np.zeros((H,W),np.int32); wx=xx/m+(C.noise(60,31+k0)-.5)*.04; wy=yy/m+(C.noise(60,32+k0)-.5)*.04
     for i,(a,b) in enumerate(cp):
         t=pr.uniform(-1.25,-.35);c,s=np.cos(t),np.sin(t);dx,dy=wx-a,wy-b; d=((dx*c+dy*s)*.55)**2+((-dx*s+dy*c)*1.5)**2; n=d<best;best[n]=d[n];idx[n]=i
     cnt=np.bincount(idx.ravel(),minlength=NP)+1e-3; mean=np.stack([np.bincount(idx.ravel(),bg[...,c].ravel(),NP)/cnt for c in range(3)],-1); mean=np.clip(mean*(1+pr.normal(0,.2,NP))[:,None],0,1)
-    C.ref=(bg*.35+mean[idx]*.65).astype(np.float32); C.ang=(pr.choice([-1.15,-.95,-.75,-.5,1.9,.35],NP)[idx]+(C.noise(160,9)-.5)*.5).astype(np.float32)
+    C.ref=(bg*.35+mean[idx]*.65).astype(np.float32); C.ang=(pr.choice([-1.15,-.95,-.75,-.5,1.9,.35],NP)[idx]+(C.noise(160,9+k0)-.5)*.5).astype(np.float32)
     C.layer(130,70,5,46,0,.09,.95,14,.13,.4); C.layer(66,36,5,30,.12,.09,.93,8,.12,.35); C.layer(32,24,6,16,.26,.08,.93,4,.10,.4)
     r=C.rng
     for x,y,a,n,w,c in P['marks']:
         c=c if isinstance(c,str) else GROUND[sport][c]; s=C.ang.copy(); C.ang[:]=a
         for _ in range(4): C.stroke(x+r.normal(0,w*.18),y+r.normal(0,w*.18),w*r.uniform(.45,.8),n,32,np.clip(hexc(c)*(1+r.normal(0,.12)),0,1),None,None,1,.8,.12)
         C.ang=s
-    save(f'bg_{sport}_{shape}',C.result(),scale=P['scale'],q=72)
+    save(f'bg_{sport}_{shape}'+('_right' if right else ''),C.result(),scale=P['scale'],q=72)
 def mask(shape):
     """Where the right-hand sport is painted over the left one. Twice as wide as the page, so that it can slide."""
     W,H=SHAPE[shape]['W']*2,SHAPE[shape]['H']; C=Canvas(np.ones((H,W,3),np.float32),np.ones((H,W),np.float32),3,ang=-.72); C.cov[:]=0; r=C.rng
@@ -134,7 +142,7 @@ if __name__=='__main__':
     every=not some; SPORTS=some or SPORTS
     names=(['stand','beam'] if every else [])+[a+s for s in SPORTS for a in('pan_','panF_')]+[f'ball_{s}{i}' for s in SPORTS for i in range(3)]
     with Pool(8) as p:
-        if 'bg' in only: a=p.map_async(ground,[(s,k) for s in SPORTS for k in SHAPE]); b=p.map_async(mask,list(SHAPE)); a.get(); b.get()
+        if 'bg' in only: a=p.map_async(ground,[(s,k,right) for s in SPORTS for k in SHAPE for right in (False,True) if not(right and s=='football')]); b=p.map_async(mask,list(SHAPE)); a.get(); b.get()
         if 'pieces' in only:
             box=dict(p.map(piece,[(n,s) for n in names for s in range(3)],chunksize=1))
             g=json.load(open(os.path.join(HERE,'ref','geo.json'))); g['box']=box

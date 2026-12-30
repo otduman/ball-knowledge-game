@@ -96,6 +96,9 @@ const piecesFor = (sides: Sides) => [
   ...['beam', ...sides.flatMap((s) => [`pan_${s}`, `panF_${s}`, `ball_${s}0`, `ball_${s}1`, `ball_${s}2`])].flatMap((name) => [0, 1, 2].map((i) => `${name}_${i}`)),
 ];
 
+/** The ground behind each side. The right-hand ones are paintings of their own, so that nothing is mirrored. */
+const grounds = ([left, right]: Sides, shape: string) => [`bg_${left}_${shape}`, `bg_${right}_${shape}_right`] as const;
+
 /**
  * The painted scale. Everything is a loose painting moved about on a canvas:
  * the beam is a spring, the bowls swing from it, and the balls are spheres
@@ -145,7 +148,7 @@ export class Scale implements Weighing {
   }
 
   private async load(sides: Sides, shape: string): Promise<void> {
-    const names = [...piecesFor(sides), ...sides.map((s) => `bg_${s}_${shape}`), `mask_${shape}`];
+    const names = [...piecesFor(sides), ...grounds(sides, shape), `mask_${shape}`];
     await Promise.all(names.filter((n) => !this.art.has(n)).map(async (n) => this.art.set(n, await loadPaint(n))));
   }
 
@@ -197,7 +200,7 @@ export class Scale implements Weighing {
       late,
     });
     if (this.still.matches) this.settle();
-    else if (tierOf(points) >= 2 && this.page) this.fanfare.begin(points >= SUPER_RARE, this.image(`bg_${this.sides[0]}_${this.shape}`), COLOUR[sport]);
+    else if (tierOf(points) >= 2 && this.page) this.fanfare.begin(points >= SUPER_RARE, this.image(grounds(this.sides, this.shape)[0]), COLOUR[sport]);
   }
 
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void {
@@ -563,7 +566,7 @@ export class Scale implements Weighing {
   private ground(density: number): void {
     const { wallCtx: ctx, overCtx: over } = this;
     const { width, height } = this.page as Layout;
-    const left = this.image(`bg_${this.sides[0]}_${this.shape}`);
+    const [left, right] = grounds(this.sides, this.shape).map((name) => this.image(name)) as [HTMLImageElement, HTMLImageElement];
     // Cut the sides off a ground that is too broad; stretch one that is too narrow.
     const across = Math.max(width, (left.width / left.height) * height);
     const x = (width - across) / 2;
@@ -580,11 +583,7 @@ export class Scale implements Weighing {
     over.setTransform(density, 0, 0, density, 0, 0);
     over.globalCompositeOperation = 'source-over';
     over.clearRect(0, 0, width, height);
-    over.save();
-    over.translate(width, 0);
-    over.scale(-1, 1);
-    over.drawImage(this.image(`bg_${this.sides[1]}_${this.shape}`), x, 0, across, height);
-    over.restore();
+    over.drawImage(right, x, 0, across, height);
     over.globalCompositeOperation = 'destination-in';
     over.drawImage(this.image(`mask_${this.shape}`), width / 2 - across - slide, 0, across * 2, height);
     ctx.drawImage(this.over, 0, 0, width, height);

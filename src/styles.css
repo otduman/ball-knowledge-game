@@ -157,10 +157,15 @@ header { padding: 14px 24px 0; }
 #home-sports span::before { content: ''; position: absolute; z-index: -1; inset: -16px -26px; background: radial-gradient(closest-side, #0b0c0de6 35%, #0b0c0d00); }
 .wide #home-sports span::before { display: none; }
 /* One line, so that the paper is cut to the words. */
-#home-theme { margin-top: auto; padding: 5px 14px 1px; background: var(--paper); box-shadow: 0 10px 26px #000a; color: #14100f; line-height: 1.1; white-space: nowrap; rotate: -1.6deg; animation: stamp .35s .15s backwards; }
+#home-theme {
+  position: absolute;
+  left: 50%;
+  /* Hung on the foot of the scale, or higher where the buttons come close. */
+  top: min(var(--top) + var(--size) * 1275px - 10px, 100% - 272px);
+  padding: 5px 14px 1px; background: var(--paper); box-shadow: 0 10px 26px #000a; color: #14100f; line-height: 1.1; white-space: nowrap; transform: translateX(-50%); rotate: -1.6deg; animation: stamp .35s .15s backwards; }
 #home-theme small { display: block; font-size: 13px; font-weight: 700; }
 #home-theme strong { font: 400 35px/1 var(--poster); text-transform: uppercase; }
-#home-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; width: 100%; max-width: 444px; margin-top: 14px; }
+#home-actions { margin-top: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; justify-items: center; width: 100%; max-width: 444px; }
 #home-actions .main { min-width: 130px; font-size: 21px; }
 #home-actions .main i { width: 96px; height: 96px; background-size: 120px; }
 #home-actions .main i::before { inset: 28px; }
@@ -348,7 +353,7 @@ header { padding: 14px 24px 0; }
     radial-gradient(420px 420px at calc(100% - 150px) 250px, #0b0c0dc4, #0b0c0d00),
     radial-gradient(460px 420px at calc(100% - 90px) 100%, #0b0c0dc4, #0b0c0d00); }
 .wide #home-name { font-size: 158px; }
-.wide #home-theme { margin-top: 20px; padding: 10px 18px 3px; }
+.wide #home-theme { position: static; transform: none; margin-top: 20px; padding: 10px 18px 3px; }
 .wide #home-theme small { font-size: 20px; }
 .wide #home-theme strong { font-size: 52px; }
 /* Play across from the name, with the scale between them. */
