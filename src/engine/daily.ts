@@ -161,7 +161,7 @@ export function verdictOf(score: Score): Verdict {
 const TIER_MARKS = ['🟩', '🟦', '🟪', '🟨'];
 
 /** Never names an answer, so posting it cannot spoil the day. */
-export function shareText(run: Run, link: string): string {
+export function shareText(run: Run, link: string, result?: string): string {
   const score = scoreOf(run);
   const marks = run.sides.map(
     (sport, side) =>
@@ -169,7 +169,7 @@ export function shareText(run: Run, link: string): string {
         .map((p) => (p.answer ? TIER_MARKS[tierOf(p.answer.points)] : '⬜'))
         .join('')}`,
   );
-  return [`Ballium No. ${run.day}: ${score.total} points, ${verdictOf(score).title}`, ...marks, link].join('\n').trim();
+  return [`Ballium No. ${run.day}: ${result ?? `${score.total} points, ${verdictOf(score).title}`}`, ...marks, link].join('\n').trim();
 }
 
 /* ---- kept in the browser ---- */
@@ -179,11 +179,15 @@ const KEY = 'bk:daily:v1';
 /**
  * Picks by day, as athlete ids in the order they were made. Scores are worked out
  * again on load. A day of football and the NBA is under its number alone, as all
- * were before there were more sports; other pairs are under "364:f1+ufc".
+ * were before there were more sports; other pairs are under "364:f1+ufc". A friend's
+ * challenge taken up after its day is under "364:f1+ufc:late", and adds nothing to a streak.
  */
 type Saved = Record<string, string[]>;
 
-const keyOf = (day: number, sides: Sides) => (sides.join() === FIRST_SIDES.join() ? String(day) : `${day}:${sides.join('+')}`);
+const keyOf = (day: number, sides: Sides, late = false) => {
+  if (late) return `${day}:${sides.join('+')}:late`;
+  return sides.join() === FIRST_SIDES.join() ? String(day) : `${day}:${sides.join('+')}`;
+};
 
 function readAll(): Saved {
   try {
@@ -194,16 +198,18 @@ function readAll(): Saved {
   }
 }
 
-export function saveRun(run: Run): void {
+export function saveRun(run: Run, late = false): void {
   try {
-    storage()?.setItem(KEY, JSON.stringify({ ...readAll(), [keyOf(run.day, run.sides)]: run.picks.map((p) => p.athlete.id) }));
+    storage()?.setItem(KEY, JSON.stringify({ ...readAll(), [keyOf(run.day, run.sides, late)]: run.picks.map((p) => p.athlete.id) }));
   } catch {
     // A full quota should never cost the player their run.
   }
 }
 
-export function loadRun(day: number, sides: Sides = FIRST_SIDES): Run {
-  const ids = readAll()[keyOf(day, sides)];
+export function loadRun(day: number, sides: Sides = FIRST_SIDES, late = false): Run {
+  const all = readAll();
+  // Coming back late to a day already played shows how it went.
+  const ids = (late ? all[keyOf(day, sides, true)] : undefined) ?? all[keyOf(day, sides)];
   let run = startRun(day, sides);
   if (!Array.isArray(ids)) return run;
   for (const id of ids) {
@@ -214,11 +220,12 @@ export function loadRun(day: number, sides: Sides = FIRST_SIDES): Run {
   return run;
 }
 
-/** The days finished so far, with any two sports. */
-export function daysPlayed(): number[] {
+/** The days finished so far, with any two sports or only with these. */
+export function daysPlayed(only?: Sides): number[] {
   const days = Object.keys(readAll()).flatMap((key) => {
-    const [day, pair] = key.split(':');
+    const [day, pair, late] = key.split(':');
     const sides = pair ? sidesOf(pair.split('+')) : FIRST_SIDES;
+    if (late || (only && sides?.join() !== only.join())) return [];
     return Number(day) > 0 && sides && isOver(loadRun(Number(day), sides)) ? [Number(day)] : [];
   });
   return [...new Set(days)];

@@ -6,9 +6,8 @@
 <meta name="description" content="A daily trivia game for football, NBA, F1 and UFC fans. Pick two sports and name five players. The rarer the name, the more it weighs. Keep the scale balanced.">
 <meta name="theme-color" content="#0b0c0d">
 <title>Ballium</title>
-<!-- The site's address. Shared results link to the canonical one; change all three if it moves. -->
-<link rel="canonical" href="https://otduman.github.io/ball-knowledge-game/">
-<meta property="og:url" content="https://otduman.github.io/ball-knowledge-game/">
+<!-- The one place with the site's address; change it if the site moves. There is no og:url or
+     canonical link on purpose: some apps open those instead, and would lose a friend's challenge. -->
 <meta property="og:image" content="https://otduman.github.io/ball-knowledge-game/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -42,6 +41,15 @@
     <h2 id="sports-title">Pick two sports</h2>
     <p>Both go on the scale. You can play the other two after.</p>
     <div id="sport-list"></div>
+  </div>
+
+  <div id="invite" role="dialog" aria-modal="true" aria-labelledby="invite-title" hidden>
+    <p>A friend challenges you</p>
+    <h2 id="invite-title"></h2>
+    <p id="invite-theme"></p>
+    <div id="invite-sports"></div>
+    <p>Same theme, same two sports. Name five players: the rarer the name, the more points.</p>
+    <div id="invite-play"></div>
   </div>
 
   <div id="typing" role="dialog" aria-modal="true" aria-labelledby="ask" hidden>

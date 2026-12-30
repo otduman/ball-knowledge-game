@@ -18,6 +18,11 @@ npm run build      # typecheck, then bundle to dist/
 `?try=1` to `?try=42` plays any theme for practice, and `?try=3&sports=f1+ufc` with those
 two sports. Nothing is saved or counted.
 
+A shared result is a challenge: its link holds the five names in code
+([src/engine/challenge.ts](src/engine/challenge.ts)), so a friend gets the same theme and the same
+two sports, and both scores at the end. A link from an earlier day still works, but adds nothing to
+a streak.
+
 The build is a static site with no backend. Runs and streaks are kept in the
 player's own browser.
 
@@ -26,8 +31,8 @@ player's own browser.
 Every push to `main` is tested, built and put on GitHub Pages by
 [pages.yml](.github/workflows/pages.yml). It needs one setting, once: on GitHub, Settings,
 Pages, Source, "GitHub Actions". The address is <https://otduman.github.io/ball-knowledge-game/>.
-If it moves, change the three addresses at the top of [index.html](index.html); shared
-results take their link from there.
+If it moves, change the address at the top of [index.html](index.html); shared
+results link to wherever the game is opened.
 
 `public/preview.jpg` is the picture chat apps show beside a link.
 

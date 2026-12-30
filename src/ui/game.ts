@@ -6,7 +6,8 @@ import type { Sides } from '../data/sports';
 import { FIRST_SIDES, otherSides, sidesOf, sportById, SPORTS } from '../data/sports';
 import type { SportId } from '../data/types';
 import { dayNumber, streak, untilNext } from '../engine/calendar';
-import type { Run } from '../engine/daily';
+import { challengeIn, challengeText, comparable, duelOf } from '../engine/challenge';
+import type { Run, Verdict } from '../engine/daily';
 import {
   answersTo,
   canPick,
@@ -56,6 +57,9 @@ function shortName(name: string): string {
   return NAMES.has(rest) ? `${name[0]}. ${rest}` : rest;
 }
 
+/** The game's own address, without the challenge or practice theme it was opened with. */
+const HOME = () => window.location.origin + window.location.pathname;
+
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** Counts a number up on the page. Stops if the page moves on. */
@@ -98,6 +102,10 @@ class Game {
     private readonly scale: Weighing,
     private day: number,
     private readonly practice: boolean,
+    /** A friend's finished run to beat. */
+    private readonly challenge: Run | null,
+    /** The challenge is from a day gone by. */
+    private readonly late: boolean,
     onTyped: () => void,
   ) {
     this.run = startRun(day);
@@ -123,7 +131,17 @@ class Game {
 
   /** Opens today's page, or a practice theme, with these two sports. */
   async open(sides: Sides): Promise<void> {
-    await this.begin(this.practice ? startRun(this.day, sides) : loadRun(this.day, sides));
+    await this.begin(this.practice ? startRun(this.day, sides) : loadRun(this.day, sides, this.late));
+    if (this.rival && this.run.picks.length === 0) this.openInvite();
+  }
+
+  /** The friend's run, while the page shows the same day and sports. */
+  private get rival(): Run | null {
+    return this.challenge && comparable(this.run, this.challenge) ? this.challenge : null;
+  }
+
+  private verdict(): Verdict {
+    return this.rival ? duelOf(this.run, this.rival) : verdictOf(scoreOf(this.run));
   }
 
   private async begin(run: Run): Promise<void> {
@@ -147,12 +165,13 @@ class Game {
     byId('stage').classList.toggle('ended', this.ended);
     byId('brand').textContent = this.practice ? 'Ballium · Practice' : `Ballium · No. ${this.day}`;
     // Once a day is finished, a new pair could be asked something already answered.
-    byId('change').hidden = this.ended || this.run.picks.length > 0 || (!this.practice && daysPlayed().includes(this.day));
+    byId('change').hidden = this.rival !== null || this.ended || this.run.picks.length > 0 || (!this.practice && daysPlayed().includes(this.day));
     if (this.ended) return this.renderEnd();
 
     byId('scale').setAttribute('aria-label', 'A painted balance scale. It tips toward the sport you have named rarer players for.');
     byId('title').textContent = themeFor(this.day).title;
-    byId('line').textContent = 'Go for rare names. The lighter side scores ×2.';
+    const aim = this.rival ? `Beat ${scoreOf(this.rival).total}.` : 'Go for rare names.';
+    byId('line').textContent = `${aim} The lighter side scores ×2.`;
     this.play.replaceChildren(el('div', { className: 'sides' }, this.run.sides.map((sport, at) => this.side(sport, at))), this.foot());
   }
 
@@ -223,7 +242,7 @@ class Game {
     const next = pick(this.run, sport, athlete);
     if (!next) return;
     this.run = next;
-    if (!this.practice) saveRun(next);
+    if (!this.practice) saveRun(next, this.late);
     const points = next.picks[next.picks.length - 1]?.answer?.points ?? 0;
     byId('said').textContent = points ? `${shotFor(sport, points)}! ${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
     this.render();
@@ -235,9 +254,10 @@ class Game {
     this.endTimer = window.setTimeout(() => {
       this.ended = true;
       this.render();
-      const score = scoreOf(next);
-      countUp(this.play.querySelector('.score strong') as HTMLElement, 0, score.total, 900);
-      byId('said').textContent = `${score.total} points. ${verdictOf(score).title}. ${verdictOf(score).line}`;
+      const { total } = scoreOf(next);
+      const { title, line } = this.verdict();
+      countUp(this.play.querySelector('.score strong') as HTMLElement, 0, total, 900);
+      byId('said').textContent = `${total} points. ${title}. ${line}`;
     }, LAST_LOOK_MS + (points >= SUPER_RARE ? SUPER_RARE_MS : 0));
   }
 
@@ -255,11 +275,12 @@ class Game {
 
   private renderEnd(): void {
     const score = scoreOf(this.run);
-    const verdict = verdictOf(score);
+    const verdict = this.verdict();
+    const { rival } = this;
     byId('title').textContent = verdict.title;
     byId('line').textContent = verdict.line;
-    this.scale.rank(score.total, strongerSide(this.run));
-    byId('scale').setAttribute('aria-label', `A painted hill of a hundred players, by estimate, from Bench to GOAT. You are at ${score.total} points: ${verdict.title}.`);
+    this.scale.rank({ total: score.total, sport: strongerSide(this.run) }, rival && { total: scoreOf(rival).total, sport: strongerSide(rival) });
+    byId('scale').setAttribute('aria-label', `A painted hill of a hundred players, by estimate, from Bench to GOAT. You are at ${score.total} points${rival ? `, your friend at ${scoreOf(rival).total}` : ''}: ${verdict.title}.`);
 
     const sum = (at: 0 | 1) => {
       const sport = this.run.sides[at];
@@ -282,11 +303,13 @@ class Game {
       ]),
       el('p', { className: 'advice', text: verdict.next }),
       el('div', { className: 'actions' }, [
-        dab('share', 'Share', (label) => void this.share(label)),
+        dab('share', this.shareWord, (label) => void this.share(label)),
         dab('list', 'Answers', () => this.openAnswers()),
         this.practice
           ? dab('next', 'Next', () => void this.begin(startRun((this.day % THEMES.length) + 1, this.run.sides)))
-          : dab('swap', 'Other two', () => void this.begin(loadRun(this.day, otherSides(this.run.sides)))),
+          : this.late
+            ? ''
+            : dab('swap', 'Other two', () => void this.begin(loadRun(this.day, otherSides(this.run.sides)))),
         ...(this.practice ? [] : [el('p', { className: 'next' })]),
       ]),
     );
@@ -299,17 +322,21 @@ class Game {
     if (!next) return;
     const now = new Date();
     if (dayNumber(now) !== this.day) {
-      next.replaceWith(dab('next', 'New theme', () => window.location.reload()));
+      next.replaceWith(dab('next', 'New theme', () => window.location.assign(HOME())));
       return;
     }
     const days = streak(daysPlayed(), this.day);
     next.replaceChildren(el('b', { text: days === 1 ? '1 day streak' : `${days} days in a row` }), `Next in ${untilNext(now)}`);
   }
 
+  private get shareWord(): string {
+    if (this.practice) return 'Share';
+    return this.rival ? 'Reply' : 'Challenge';
+  }
+
   /** The phone's own share sheet where there is one, or a copy to paste. */
   private async share(label: HTMLElement): Promise<void> {
-    const home = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? '';
-    const text = shareText(this.run, home);
+    const text = this.practice ? shareText(this.run, HOME()) : challengeText(this.run, HOME(), this.rival);
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       try {
         return await navigator.share({ text });
@@ -318,12 +345,27 @@ class Game {
       }
     }
     label.textContent = (await copyText(text)) ? 'Copied' : 'Could not copy';
-    window.setTimeout(() => (label.textContent = 'Share'), 1800);
+    window.setTimeout(() => (label.textContent = this.shareWord), 1800);
   }
 
   private openAnswers(): void {
     const mine = new Set(this.run.picks.map((p) => p.athlete.id));
-    byId('lists').replaceChildren(...this.run.sides.map((sport) => {
+    const { rival } = this;
+    const theirs = rival ? this.run.sides.map((sport) => {
+      const named = rival.picks.filter((p) => p.sport === sport);
+      const list = el('section', { className: 'theirs' }, [
+        el('h4', { text: 'Your friend named' }),
+        el('ul', {}, named.map(({ athlete, answer }) =>
+          el('li', { className: answer ? '' : 'wrong' }, [
+            el('span', { text: athlete.name }),
+            el('b', { text: String(answer?.points ?? 0) }),
+          ]),
+        )),
+      ]);
+      list.style.setProperty('--colour', COLOUR[sport]);
+      return list;
+    }) : [];
+    byId('lists').replaceChildren(...theirs, ...this.run.sides.map((sport) => {
       const all = answersTo(this.question(sport));
       // A thousand Arsenal players is not a page anyone reads. Yours are always on it.
       const shown = all.length <= MOST_LISTED ? all : all.filter((a, i) => i < MOST_LISTED || mine.has(a.athlete.id));
@@ -344,6 +386,28 @@ class Game {
     byId('answers-page').scrollTop = 0;
     byId('answers-close').focus({ preventScroll: true });
     byId('game').inert = true;
+  }
+
+  /** What somebody sees first who opens a friend's link. */
+  private openInvite(): void {
+    const page = byId('invite');
+    const { rival } = this;
+    if (!rival) return;
+    byId('invite-title').textContent = `${scoreOf(rival).total} to beat`;
+    byId('invite-theme').textContent = themeFor(rival.day).title;
+    byId('invite-sports').replaceChildren(...rival.sides.map((sport) => {
+      const node = el('span', {}, [el('img', { attrs: { src: paint(`ball_${sport}0_0`), alt: '' } }), sportById(sport).label]);
+      node.style.setProperty('--colour', COLOUR[sport]);
+      return node;
+    }));
+    const play = dab('next', 'Play', () => {
+      page.hidden = true;
+      byId('game').inert = false;
+    });
+    byId('invite-play').replaceChildren(play);
+    page.hidden = false;
+    byId('game').inert = true;
+    play.focus({ preventScroll: true });
   }
 
   /** Two taps, two sports: the second one starts the game. */
@@ -391,11 +455,13 @@ export interface StartOptions {
 }
 
 /** The two sports to open with. Not `sure` for somebody new, who is asked first. */
-export function openingSides(query = window.location.search): { sides: Sides; sure: boolean } {
+export function openingSides(query = window.location.search, now = new Date()): { sides: Sides; sure: boolean } {
+  const challenge = challengeIn(query, dayNumber(now));
+  if (challenge) return { sides: challenge.sides, sure: true };
   // A plus in an address is a space.
   const asked = sidesOf((new URLSearchParams(query).get('sports') ?? '').split(/[ +]/));
   const sides = asked ?? chosenSides();
-  return { sides: sides ?? FIRST_SIDES, sure: sides !== null || daysPlayed().length > 0 };
+  return { sides: sides ?? FIRST_SIDES, sure: sides !== null || daysPlayed(FIRST_SIDES).length > 0 };
 }
 
 export async function start(scale: Weighing, options: StartOptions = {}): Promise<void> {
@@ -405,8 +471,11 @@ export async function start(scale: Weighing, options: StartOptions = {}): Promis
   const today = dayNumber(now);
   count('/');
   if (daysPlayed().some((day) => day < today)) count('came back another day');
-  const { sides, sure } = openingSides(query);
-  const game = new Game(scale, practice ? wanted : today, practice, onTyped);
+  const challenge = practice ? null : challengeIn(query, today);
+  if (challenge) count('opened a challenge');
+  const day = practice ? wanted : (challenge?.day ?? today);
+  const { sides, sure } = openingSides(query, now);
+  const game = new Game(scale, day, practice, challenge, day < today && !practice, onTyped);
   await game.open(sides);
   if (!sure && !practice) game.openSports();
 }

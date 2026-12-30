@@ -4,6 +4,7 @@ import type { SportId } from '../data/types';
 import { LEAST_POINTS, SUPER_RARE, tierOf } from '../engine/scoring';
 import geo from '../paint/geo.json';
 import { Fanfare } from './fanfare';
+import type { Standing } from './hill';
 import { Hill } from './hill';
 import type { Layout } from './layout';
 import { loadPaint } from './paint';
@@ -20,8 +21,8 @@ export interface Weighing {
   drop(sport: SportId, points: number): void;
   /** Puts balls straight in at rest, for a run picked up where it was left. */
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void;
-  /** The run is over: the scale makes way for the hill, with you on it. `fill` brings the scale back. */
-  rank(total: number, stronger: SportId): void;
+  /** The run is over: the scale makes way for the hill, with you on it and a friend to compare with. `fill` brings the scale back. */
+  rank(you: Standing, friend: Standing | null): void;
   /** Called when a ball lands. */
   onLand: (sport: SportId, points: number) => void;
 }
@@ -204,9 +205,9 @@ export class Scale implements Weighing {
     this.onLand = tell;
   }
 
-  rank(total: number, stronger: SportId): void {
+  rank(you: Standing, friend: Standing | null): void {
     this.wake();
-    this.hill.begin(total, stronger);
+    this.hill.begin(you, friend);
     if (this.still.matches) this.settle();
   }
 
@@ -484,8 +485,7 @@ export class Scale implements Weighing {
     if (arrived > 0) {
       ctx.fillStyle = `rgb(11 12 13 / ${0.42 * arrived})`;
       ctx.fillRect(0, 0, (this.page as Layout).width, (this.page as Layout).height);
-      const ball = this.image(`ball_${this.hill.sport}0_${this.painting}`);
-      this.hill.draw(ctx, (this.page as Layout).hill, density, ball);
+      this.hill.draw(ctx, (this.page as Layout).hill, density, (sport) => this.image(`ball_${sport}0_${this.painting}`));
     }
     if (arrived < 1) this.drawScale(1 - arrived);
     this.drawSplash();

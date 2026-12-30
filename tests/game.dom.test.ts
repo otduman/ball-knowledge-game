@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sides } from '../src/data/sports';
 import type { SportId } from '../src/data/types';
 import { EPOCH_UTC } from '../src/engine/calendar';
-import { answersTo, scoreOf, loadRun, themeFor } from '../src/engine/daily';
+import type { Run } from '../src/engine/daily';
+import { answersTo, scoreOf, loadRun, pick, startRun, themeFor } from '../src/engine/daily';
 import { start } from '../src/ui/game';
 import { SUPER_RARE } from '../src/engine/scoring';
+import type { Standing } from '../src/ui/hill';
 import type { Weighing } from '../src/ui/scale';
+import { challengeLink } from '../src/engine/challenge';
 
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
 const BODY = /<body[^>]*>([\s\S]*?)<\/body>/.exec(html)?.[1] ?? '';
@@ -19,6 +22,7 @@ class InstantScale implements Weighing {
   sides: Sides | null = null;
   filled = 0;
   ranked: [number, SportId] | null = null;
+  friend: number | null = null;
   onLand: Weighing['onLand'] = () => {};
   async use(sides: Sides): Promise<void> {
     this.sides = sides;
@@ -31,8 +35,9 @@ class InstantScale implements Weighing {
     this.filled = balls.length;
     this.ranked = null;
   }
-  rank(total: number, stronger: SportId): void {
-    this.ranked = [total, stronger];
+  rank(you: Standing, friend: Standing | null): void {
+    this.ranked = [you.total, you.sport];
+    this.friend = friend && friend.total;
   }
 }
 
@@ -235,5 +240,99 @@ describe('the game on the page', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(text('#title')).toBe(themeFor(2).title);
     expect(scale.ranked).toBeNull();
+  });
+});
+
+describe('a challenge from a friend', () => {
+  /** What a friend named: the best known F1 and UFC answers of a day, scoring as little as can be. */
+  function friendsRun(day = 1): Run {
+    let run = startRun(day, ['f1', 'ufc']);
+    for (const [sport, at] of [['f1', 0], ['f1', 1], ['f1', 2], ['ufc', 0], ['ufc', 1]] as const) {
+      const athlete = answersTo(themeFor(day)[sport])[at]?.athlete;
+      run = (athlete && pick(run, sport, athlete)) as Run;
+    }
+    return run;
+  }
+  const query = (run: Run) => new URL(challengeLink(run, 'https://example.com/')).search;
+  const rare = (sport: SportId, at: number, day = 1) => answersTo(themeFor(day)[sport]).at(at)?.athlete.name ?? '';
+  const playRare = (day = 1) => {
+    for (const at of [-1, -2]) name('f1', rare('f1', at, day));
+    for (const at of [-1, -2, -3]) name('ufc', rare('ufc', at, day));
+    vi.advanceTimersByTime(8000);
+  };
+  const HOURS = 3600_000;
+  beforeEach(() => {
+    vi.useFakeTimers({ now: EPOCH_UTC + 12 * HOURS });
+    window.localStorage.clear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('opens with the score to beat and the same two sports, without asking for any', async () => {
+    const friend = friendsRun();
+    await mount(query(friend));
+    expect($('#sports')?.hidden).toBe(true);
+    expect($('#invite')?.hidden).toBe(false);
+    expect(text('#invite-title')).toBe(`${scoreOf(friend).total} to beat`);
+    expect(scale.sides).toEqual(['f1', 'ufc']);
+    for (const p of friend.picks) expect(document.body.innerHTML).not.toContain(p.athlete.name);
+    $('#invite button')?.click();
+    expect($('#invite')?.hidden).toBe(true);
+    expect(text('#line')).toContain(`Beat ${scoreOf(friend).total}`);
+    expect($('#change')?.hidden).toBe(true);
+  });
+
+  it('ends with both scores, and shows what the friend named', async () => {
+    const friend = friendsRun();
+    await mount(query(friend));
+    $('#invite button')?.click();
+    playRare();
+    expect(text('#title')).toBe('You win');
+    expect(text('#line')).toContain(`${text('.score strong')} to ${scoreOf(friend).total}`);
+    expect(scale.friend).toBe(scoreOf(friend).total);
+    expect(text('.actions .dab')).toBe('Reply');
+    $('.actions button:nth-of-type(2)')?.click();
+    expect([...document.querySelectorAll('.theirs span')].map((s) => s.textContent)).toEqual(friend.picks.map((p) => p.athlete.name));
+  });
+
+  it('shows the comparison at once to somebody who has already played', async () => {
+    await mount('?sports=f1+ufc');
+    playRare();
+    expect(text('.actions .dab')).toBe('Challenge');
+    await mount(query(friendsRun()));
+    expect($('#invite')?.hidden).toBe(true);
+    expect(text('#title')).toBe('You win');
+  });
+
+  it('is not a challenge to yourself', async () => {
+    await mount('?sports=f1+ufc');
+    playRare();
+    await mount(query(loadRun(1, ['f1', 'ufc'])));
+    expect(text('.actions .dab')).toBe('Challenge');
+    expect(scale.friend).toBeNull();
+  });
+
+  it('can be taken up a day late, which adds nothing to a streak', async () => {
+    vi.setSystemTime(EPOCH_UTC + 36 * HOURS);
+    await mount(query(friendsRun(1)));
+    expect(text('#title')).toBe(themeFor(1).title);
+    $('#invite button')?.click();
+    playRare();
+    expect(text('#title')).toBe('You win');
+    expect(text('.actions .dab:last-child')).toBe('New theme');
+    expect(document.querySelectorAll('.actions .dab')).toHaveLength(3);
+    await mount(query(friendsRun(1)));
+    expect(text('#title')).toBe('You win');
+    // Back at the start page they are still new: asked for two sports, on today's theme.
+    await mount('');
+    expect($('#sports')?.hidden).toBe(false);
+    expect(text('#title')).toBe(themeFor(2).title);
+  });
+
+  it('opens the day as usual when the link is broken', async () => {
+    for (const broken of ['?vs=', '?vs=1-abc', '?vs=99999-' + 'a'.repeat(35), query(friendsRun()).slice(0, -1), query(friendsRun(2))]) {
+      await mount(broken);
+      expect($('#invite')?.hidden).toBe(true);
+      expect(text('#title')).toBe(themeFor(1).title);
+    }
   });
 });

@@ -120,8 +120,8 @@ p.next b { display: block; color: var(--paper); }
 .ended header, .ended #play { animation: arrive .5s; }
 @keyframes arrive { from { opacity: 0; } }
 
-/* ---- choosing two sports ---- */
-#sports {
+/* ---- choosing two sports, and a friend's challenge ---- */
+#sports, #invite {
   position: absolute;
   inset: 0;
   display: flex;
@@ -133,14 +133,23 @@ p.next b { display: block; color: var(--paper); }
   text-align: center;
   animation: arrive .3s;
 }
-#sports h2 { font-size: 62px; line-height: .9; }
-#sports p { margin-top: 8px; font-size: 18px; text-wrap: balance; }
+#sports h2, #invite h2 { font-size: 62px; line-height: .9; }
+#sports p, #invite p { margin-top: 8px; font-size: 18px; text-wrap: balance; }
 #sport-list { display: grid; grid-template-columns: repeat(2, 150px); gap: 14px 18px; margin-top: 26px; }
 #sport-list button { display: grid; justify-items: center; gap: 4px; padding: 10px 0; font: 400 34px/1 var(--poster); text-transform: uppercase; transition: transform .15s; }
 #sport-list img { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 8px 14px #000a); transition: transform .2s; }
 #sport-list button:hover img { transform: scale(1.06); }
 #sport-list [aria-pressed='true'] { color: var(--colour); }
 #sport-list [aria-pressed='true'] img { transform: translateY(-8px) scale(1.14) rotate(-8deg); }
+
+#invite h2 { font-size: 104px; text-shadow: 0 3px 0 #000a; }
+#invite p { max-width: 330px; }
+#invite p:first-child { font-size: 22px; font-weight: 700; }
+#invite #invite-theme { font: 400 34px/1 var(--poster); text-transform: uppercase; }
+#invite-sports { display: flex; gap: 22px; margin: 22px 0 10px; }
+#invite-sports span { display: grid; justify-items: center; gap: 4px; width: 130px; color: var(--colour); font: 400 34px/1 var(--poster); text-transform: uppercase; }
+#invite-sports img { width: 104px; height: 104px; object-fit: contain; filter: drop-shadow(0 8px 14px #000a); }
+#invite-play { margin-top: 20px; }
 
 /* ---- naming a player ---- */
 #typing {
@@ -205,6 +214,11 @@ p.next b { display: block; color: var(--paper); }
 #lists b { font-weight: 500; opacity: .7; }
 #lists section > p { margin-top: 10px; font-size: 15px; opacity: .75; }
 #lists .mine, #lists .mine b { color: var(--colour); font-weight: 700; opacity: 1; }
+#lists .theirs { padding-bottom: 4px; }
+#lists h4 { margin: 0 0 4px; font: 700 16px/1.2 var(--text); }
+#lists .theirs li, #lists .theirs b { color: var(--colour); font-weight: 700; opacity: 1; }
+#lists .theirs .wrong { opacity: .6; }
+#lists .theirs .wrong span { text-decoration: line-through; }
 #answers-foot {
   position: absolute;
   inset: auto 0 -8px;
@@ -246,10 +260,24 @@ p.next b { display: block; color: var(--paper); }
 .wide #sport-list { grid-template-columns: repeat(4, 190px); margin-top: 40px; }
 .wide #sport-list button { font-size: 44px; }
 .wide #sport-list img { width: 160px; height: 160px; }
+.wide #invite h2 { font-size: 150px; }
+.wide #invite p { max-width: 620px; font-size: 26px; }
+.wide #invite #invite-theme { font-size: 50px; }
+.wide #invite-sports { gap: 40px; margin: 28px 0 14px; }
+.wide #invite-sports span { width: 170px; font-size: 44px; }
+.wide #invite-sports img { width: 140px; height: 140px; }
+.short #invite h2 { font-size: 72px; }
+.short #invite p { font-size: 20px; }
+.short #invite #invite-theme { font-size: 34px; }
+.short #invite-sports { margin: 10px 0 4px; }
+.short #invite-sports span { font-size: 30px; }
+.short #invite-sports img { width: 80px; height: 80px; }
+.short #invite-play { margin-top: 8px; }
 .short #sports h2 { font-size: 60px; }
 .short #sports p { font-size: 21px; }
 .short #sport-list { margin-top: 14px; }
 .short #sport-list img { width: 110px; height: 110px; }
+.wide #title, .wide #line { white-space: pre-line; }
 .wide #title { margin-top: 10px; font-size: 92px; }
 .wide #line { max-width: 310px; margin-top: 14px; font-size: 26px; font-weight: 700; line-height: 1.2; color: var(--paper); }
 .wide .side, .wide .sum { position: absolute; bottom: 40px; width: 300px; }
@@ -290,6 +318,8 @@ p.next b { display: block; color: var(--paper); }
 .wide #answers h2 { font-size: 64px; }
 .wide #answers-page > p { margin-bottom: 26px; font-size: 22px; color: var(--paper); text-wrap: pretty; }
 .wide #lists { gap: 72px; }
+.wide #lists h4 { font-size: 22px; }
+.wide #lists .theirs ul { columns: 1; }
 .wide #lists h3 { min-height: 0; margin-bottom: 14px; font-size: 36px; }
 .wide #lists ul { columns: 2; column-gap: 32px; }
 .wide #lists li { font-size: 20px; }

@@ -41,17 +41,22 @@ const SHAPE = (() => {
 })();
 const heightAt = (along: number) => SHAPE[Math.round(clamp(along) * STEPS)] as number;
 
+/** Somebody on the hill: their score, and the sport they did better in, whose ball it is. */
+export interface Standing {
+  total: number;
+  sport: SportId;
+}
+
 /** The players' scores as a painted hill, gold as far as you got, with your ball on the slope. */
 export class Hill {
-  /** Your stronger sport, whose ball it is. */
-  sport: SportId = 'football';
-  private total = 0;
+  private you: Standing = { total: 0, sport: 'football' };
+  private friend: Standing | null = null;
   private time = -1;
   private painted: { key: string; gold: HTMLCanvasElement; slate: HTMLCanvasElement } | null = null;
 
-  begin(total: number, sport: SportId): void {
-    this.total = total;
-    this.sport = sport;
+  begin(you: Standing, friend: Standing | null): void {
+    this.you = you;
+    this.friend = friend;
     this.time = 0;
   }
 
@@ -73,14 +78,14 @@ export class Hill {
     return clamp(this.time / SCALE_GONE);
   }
 
-  draw(ctx: CanvasRenderingContext2D, box: HillBox, density: number, ball: HTMLImageElement): void {
+  draw(ctx: CanvasRenderingContext2D, box: HillBox, density: number, ballOf: (sport: SportId) => HTMLImageElement): void {
     const { left, width, base, ball: r } = box;
+    const { total } = this.you;
     const { gold, slate } = this.paint(box, density);
-    const level = Math.min(LEVELS.length - 1, Math.floor(this.total / 100));
-    // The ball stays over the hill at either end, and the gold ends under it.
-    const along = clamp(this.total / MOST, r / width, 1 - r / width);
-    const x = left + along * width;
-    const goldTo = this.total >= MOST ? width : this.total ? along * width : 0;
+    const level = Math.min(LEVELS.length - 1, Math.floor(total / 100));
+    // A ball stays over the hill at either end, and the gold ends under yours.
+    const placeOf = (score: number) => clamp(score / MOST, r / width, 1 - r / width) * width;
+    const goldTo = total >= MOST ? width : total ? placeOf(total) : 0;
 
     const show = (layer: HTMLCanvasElement, to: number) => {
       if (to <= 0) return;
@@ -100,34 +105,60 @@ export class Hill {
     this.levels(ctx, box, level);
     ctx.restore();
 
-    const rest = base - box.tall * heightAt(along) - r * 0.72;
-    const y = this.fall(rest);
-    if (y === null) return;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.shadowColor = '#0b0c0d';
-    ctx.shadowBlur = 8 * density;
-    ctx.rotate(0.35);
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(ball, -r, -r, 2 * r, 2 * r);
-    ctx.restore();
+    // Yours is last, so that it falls last and lies on top.
+    const all = [
+      ...(this.friend ? [{ ...this.friend, word: 'FRIEND', after: DROPPED - 0.8 }] : []),
+      { ...this.you, word: 'YOU', after: DROPPED },
+    ].map((who) => ({ ...who, x: placeOf(who.total) }));
+    const [one, two] = all;
+    if (one && two) spread(one, two, 1.5 * r, r, width - r);
+    const balls = all.map((who) => ({ ...who, x: left + who.x, rest: base - box.tall * heightAt(who.x / width) - r * 0.72 }));
+
+    for (const { sport, x, rest, after } of balls) {
+      const y = this.fall(rest, after);
+      if (y === null) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.shadowColor = '#0b0c0d';
+      ctx.shadowBlur = 8 * density;
+      ctx.rotate(0.35);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(ballOf(sport), -r, -r, 2 * r, 2 * r);
+      ctx.restore();
+    }
 
     ctx.save();
-    ctx.globalAlpha = clamp((this.time - DROPPED - 0.8) * 4);
     ctx.font = `400 ${box.type}px 'League Gothic', Impact, sans-serif`;
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 6;
     ctx.strokeStyle = INK;
     ctx.fillStyle = PAPER;
-    ctx.strokeText('YOU', x, rest - r - 5);
-    ctx.fillText('YOU', x, rest - r - 5);
+    const words = balls.map(({ x, rest, word, after }) => {
+      const wide = ctx.measureText(word).width;
+      return { x: clamp(x - left, wide / 2, width - wide / 2), y: rest - r - 5, word, after, wide };
+    });
+    const [first, second] = words;
+    if (first && second) {
+      const apart = (first.wide + second.wide) / 2 + 10;
+      // Side by side when they would run into each other, or into the other ball.
+      if (Math.abs(first.x - second.x) < apart + r && Math.abs(first.y - second.y) < box.type + 2 * r + 8) {
+        first.y = second.y = Math.min(first.y, second.y);
+        const half = Math.max(first.wide, second.wide) / 2;
+        spread(first, second, apart, half, width - half);
+      }
+    }
+    for (const { x, y, word, after } of words) {
+      ctx.globalAlpha = clamp((this.time - after - 0.8) * 4);
+      ctx.strokeText(word, left + x, y);
+      ctx.fillText(word, left + x, y);
+    }
     ctx.restore();
   }
 
   /** Where the ball is on its way down to `rest`, with one small bounce. Null before it is let go. */
-  private fall(rest: number): number | null {
-    const time = this.time - DROPPED;
+  private fall(rest: number, after: number): number | null {
+    const time = this.time - after;
     if (time < 0) return null;
     const from = -60;
     const down = Math.sqrt((2 * (rest - from)) / GRAVITY);
@@ -175,6 +206,15 @@ export class Hill {
     }
     return this.painted;
   }
+}
+
+/** Moves two things on the hill at least so far apart, evenly, and keeps both between the ends. */
+function spread(one: { x: number }, two: { x: number }, apart: number, from: number, to: number): void {
+  const [low, high] = one.x < two.x || (one.x === two.x && one.x < (from + to) / 2) ? [one, two] : [two, one];
+  if (high.x - low.x >= apart) return;
+  const middle = clamp((low.x + high.x) / 2, from + apart / 2, to - apart / 2);
+  low.x = middle - apart / 2;
+  high.x = middle + apart / 2;
 }
 
 /** The hill in short strokes that follow the slope at its edge. */
