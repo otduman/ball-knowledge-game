@@ -1,9 +1,8 @@
 /**
  * Counts visits with GoatCounter: no cookies, and nothing about who played.
- * Off until CODE is set to the name picked when signing up at goatcounter.com,
- * the "example" in example.goatcounter.com.
+ * The numbers are at ballium.goatcounter.com. An empty CODE turns it off.
  */
-const CODE = '';
+const CODE = 'ballium';
 
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
 

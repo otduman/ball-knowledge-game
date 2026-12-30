@@ -36,15 +36,16 @@ player's own browser.
 
 Every push to `main` is tested, built and put on GitHub Pages by
 [pages.yml](.github/workflows/pages.yml). It needs one setting, once: on GitHub, Settings,
-Pages, Source, "GitHub Actions". The address is <https://otduman.github.io/ball-knowledge-game/>.
+Pages, Source, "GitHub Actions". The address is <https://ballium.io>, set
+under "Custom domain" on the same page; Cloudflare, where it was bought, points it to GitHub.
 If it moves, change the address at the top of [index.html](index.html); shared
 results link to wherever the game is opened.
 
 `public/preview.jpg` is the picture chat apps show beside a link.
 
-Visits are counted by [GoatCounter](https://www.goatcounter.com), without cookies, once
-`CODE` in [src/ui/visits.ts](src/ui/visits.ts) is filled in. It counts pages opened, days
-finished, and visits by people who had finished an earlier day.
+Visits are counted by [GoatCounter](https://www.goatcounter.com), without cookies, at
+ballium.goatcounter.com ([src/ui/visits.ts](src/ui/visits.ts)). It counts pages opened, games
+finished, challenges opened, and visits by people who had finished an earlier day.
 
 ### Why Vite 6 and not 8
 
