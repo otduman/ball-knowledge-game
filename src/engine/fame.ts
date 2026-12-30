@@ -20,16 +20,17 @@ const TOP = 150;
  * its answers, which the tests check. An NBA player also has to have been an
  * All-Star, for the reason above.
  */
-const FAMOUS: ReadonlySet<string> = new Set(
-  SPORTS.flatMap((sport) =>
-    [...PLAYERS_OF[sport.id]]
-      .sort((a, b) => b.languages - a.languages || a.id.localeCompare(b.id))
-      .slice(0, TOP)
-      .filter((p) => sport.id !== 'nba' || p.allStar)
-      .map((p) => p.id),
-  ),
-);
+let famous: ReadonlySet<string> | null = null;
 
 export function isFamous(player: Player): boolean {
-  return FAMOUS.has(player.id);
+  famous ??= new Set(
+    SPORTS.flatMap((sport) =>
+      [...PLAYERS_OF[sport.id]]
+        .sort((a, b) => b.languages - a.languages || a.id.localeCompare(b.id))
+        .slice(0, TOP)
+        .filter((p) => sport.id !== 'nba' || p.allStar)
+        .map((p) => p.id),
+    ),
+  );
+  return famous.has(player.id);
 }

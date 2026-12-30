@@ -40,7 +40,6 @@ export class Typing {
     this.panel.style.setProperty('--colour', COLOUR[sport]);
     byId('ask').textContent = question.ask;
     byId('rule').textContent = question.rule;
-    byId('underline').style.backgroundImage = `url(${paint(`swipe_${sport}`)})`;
     this.input.value = '';
     this.input.placeholder = sport === 'football' ? 'Footballer’s name' : 'NBA player’s name';
     this.panel.hidden = false;

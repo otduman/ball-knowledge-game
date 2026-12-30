@@ -12,10 +12,16 @@ interface IndexEntry {
   fame: number;
 }
 
-const INDEX: readonly IndexEntry[] = PLAYERS.map((player) => {
-  const forms = [player.name, ...player.aliases];
-  return { player, haystacks: forms.map(normalize), words: forms.flatMap(tokens), fame: fameOf(player) };
-});
+let index: readonly IndexEntry[] | null = null;
+
+/** Every player, ready to be searched. Takes a moment, so the page asks for it once it is up. */
+export function prepareSearch(): readonly IndexEntry[] {
+  index ??= PLAYERS.map((player) => {
+    const forms = [player.name, ...player.aliases];
+    return { player, haystacks: forms.map(normalize), words: forms.flatMap(tokens), fame: fameOf(player) };
+  });
+  return index;
+}
 
 /**
  * Four rather than two. At two characters the list was answering the question
@@ -63,7 +69,7 @@ export function searchPlayers(rawQuery: string, options: SearchOptions = {}): Pl
 
   const exclude = options.exclude ?? new Set<string>();
   const hits: Array<{ entry: IndexEntry; rank: number }> = [];
-  for (const entry of INDEX) {
+  for (const entry of prepareSearch()) {
     if (options.sport && entry.player.sport !== options.sport) continue;
     if (exclude.has(entry.player.id)) continue;
     const rank = scoreMatch(entry, query);

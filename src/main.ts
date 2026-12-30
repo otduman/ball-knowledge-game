@@ -1,3 +1,4 @@
+import { prepareSearch } from './engine/search';
 import { start } from './ui/game';
 import { layoutFor } from './ui/layout';
 import { byId } from './ui/dom';
@@ -26,6 +27,8 @@ async function open(): Promise<void> {
   start(scale, { onTyped: () => void fit() });
   window.addEventListener('resize', () => void fit());
   byId('wait').remove();
+  // By the time a plus is pressed, the names are ready.
+  window.setTimeout(prepareSearch, 300);
 }
 
 open().catch((error: unknown) => {

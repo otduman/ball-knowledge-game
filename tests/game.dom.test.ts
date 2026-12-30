@@ -113,11 +113,11 @@ describe('the game on the page', () => {
     for (const i of [0, 1]) name('nba', answer('nba', i));
     expect(document.querySelectorAll('.rarest')).toHaveLength(0);
     name('football', rarest?.athlete.name ?? '');
-    expect(text('#said')).toContain('Ball knowledge!');
+    expect(text('#said')).toContain('You know ball!');
     expect(document.querySelectorAll('.rarest')).toHaveLength(1);
     vi.advanceTimersByTime(3300);
     expect($('.score')).toBeNull();
-    vi.advanceTimersByTime(2200);
+    vi.advanceTimersByTime(3000);
     expect($('.score')).not.toBeNull();
     expect(document.querySelectorAll('.rarest')).toHaveLength(1);
   });

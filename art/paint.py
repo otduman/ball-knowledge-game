@@ -120,7 +120,7 @@ def piece(job):
     for i in R.permutation(len(xs))[:len(xs)//(16 if ball else 26)]: C.stroke(xs[i]+R.normal(0,1.5),ys[i]+R.normal(0,1.5),min(9,thin[ys[i],xs[i]]*2+5),4,8,np.clip(hexc('#14100f')*(1+R.normal(0,.2)),0,1),th,mag,0,.9,.5)
     C.layer(30,16,5,13,0,.07,.95,5,.10,.5,thin,True); C.layer(15,10,6,8,.17,.06,.95,2.4,.09,.6,thin,True); C.layer(7,5,6,5,.17,.05,.97,1.,.07,.8,thin,True); C.layer(4,4,5,4,.20,.04,1,.5,.05,.9,thin,True)
     w,h=save(f'{name}_{seed}',C.result(),np.clip(C.cov,0,1),q=82); return name,[int(x0),int(y0),int(x1-x0),int(y1-y0)]
-COL=dict(football=('#7fc9ae','#a9dcc6','#4f9c82'),nba=('#f28c2a','#ffb052','#cf5f17'),tennis=('#d6e24a','#eef08a','#a3b02a'),paper=('#e9dfc6','#fffaf0','#b3a788'),gold=('#f0bf52','#fff0bd','#c07f1c'))
+COL=dict(football=('#7fc9ae','#a9dcc6','#4f9c82'),nba=('#f28c2a','#ffb052','#cf5f17'),tennis=('#d6e24a','#eef08a','#a3b02a'),paper=('#e9dfc6','#fffaf0','#b3a788'))
 def dab(sp):
     """The round button."""
     base,hi,lo=COL[sp]; W=H=340; C=Canvas(np.zeros((H,W,3),np.float32),np.ones((H,W),np.float32),{'football':4,'nba':11,'tennis':8,'paper':6}[sp]); C.cov[:]=0; r=C.rng
@@ -129,25 +129,6 @@ def dab(sp):
         for k in range(5):
             a=k*1.257+r.random(); C.stroke(W/2+R*np.cos(a),H/2+R*np.sin(a),w,6,20,np.clip(hexc(c)*(1+r.normal(0,.05)),0,1),None,None,1,.97,.6)
     save('dab_'+sp,C.result(),np.clip(C.cov,0,1),q=84)
-def swipe(sp,seed):
-    """The line under the typed name. The gold one is for a super rare name."""
-    W,H=640,210; r=np.random.default_rng(seed); C=Canvas(np.zeros((H,W,3),np.float32),np.ones((H,W),np.float32),seed); C.cov[:]=0; base,hi,lo=map(hexc,COL[sp])
-    smooth=lambda n,s:cv2.GaussianBlur(r.random((1,n)).astype(np.float32),(0,0),s,borderType=cv2.BORDER_REFLECT)[0]
-    for pas,(yc,h,x0,x1,dry) in enumerate(((112,112,34,560,.5),(98,104,22,606,.9))):
-        k=int(h/1.25); clump=smooth(k,3); clump=(clump-clump.min())/np.ptp(clump); tone=smooth(k,2); tone=(tone-tone.mean())/tone.std()
-        for i in r.permutation(k):
-            f=i/k-.5; edge=1-abs(2*f)**6
-            a=x0+(1-edge)*26+clump[(i*3)%k]*16+r.normal(0,3); b=x1-(1-clump[i])*150*dry-(1-edge)*70+r.normal(0,8)
-            t=np.linspace(0,1,26); xs=a+(b-a)*t; ys=yc+f*h*(1-.10*t)-13*np.sin(t*2.6)+4*np.sin(t*7+pas)+r.normal(0,.3)
-            c=base+(hi-base)*max(0,tone[i])*.55+(lo-base)*max(0,-tone[i])*.6; c=np.clip(c+r.normal(0,.012),0,1)
-            P=np.round(np.c_[xs,ys]*8).astype(np.int32); j0=0
-            while j0<25:
-                pos=j0/25; j1=26 if pos<.45 and r.random()<.8 else min(26,j0+int(r.integers(4,14)))
-                q=[P[j0:j1]]; 
-                if len(q[0])>1:
-                    cv2.polylines(C.can,q,False,tuple(map(float,c)),2,cv2.LINE_8,3); cv2.polylines(C.cov,q,False,1.,2,cv2.LINE_AA,3); cv2.polylines(C.hgt,q,False,float(.5+tone[i]*.12+r.normal(0,.05)),1,cv2.LINE_AA,3)
-                j0=j1+(int(r.integers(0,3)) if r.random()<dry*(1-clump[i]) else -1 if j1<26 else 0)
-    save('swipe_'+sp,C.result(),np.clip(C.cov,0,1),q=84)
 if __name__=='__main__':
     names=['stand','beam']+[a+s for s in SPORTS for a in('pan_','panF_')]+[f'ball_{s}{i}' for s in SPORTS for i in range(3)]
     only=sys.argv[1:] or ['pieces','bg','buttons']
@@ -157,6 +138,5 @@ if __name__=='__main__':
             box=dict(p.map(piece,[(n,s) for n in names for s in range(3)],chunksize=1))
             g=json.load(open(os.path.join(HERE,'ref','geo.json'))); g['box']=box; json.dump(g,open(os.path.join(OUT,'geo.json'),'w'),indent=1)
     if 'buttons' in only:
-        dab('paper'); swipe('gold',52)
-        for i,s in enumerate(COL):
-            if s in SPORTS: dab(s); swipe(s,31+i*7)
+        dab('paper')
+        for s in SPORTS: dab(s)

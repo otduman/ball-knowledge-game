@@ -57,10 +57,12 @@ They live in [src/engine/daily.ts](src/engine/daily.ts).
   to the same question: the best known is 10, the least known 100. On a list of hundreds,
   such as everyone who played for Arsenal, points climb quickly for the first names and
   reach 100 at the 200th best known, so a long list pays a fan about as well as a short one.
-- A name worth 95 or more is super rare: the page goes dark, the ball falls burning, the
-  hit throws gold paint everywhere and the page says BALL KNOWLEDGE
-  ([src/ui/superrare.ts](src/ui/superrare.ts)). It stays gold in
-  the list and is 🟨 in a shared result. Nobody who asked for less motion sees the show.
+- Every right name gets a paper tag, named after harder and harder shots: Tap-in or Layup
+  (under 40), Volley or Jumper (40), Screamer or Buzzer-beater (70, the wall floods with the
+  sport's colour) and You know ball (95, the page goes dark, the ball falls burning and the
+  whole wall turns gold). See [src/ui/tag.ts](src/ui/tag.ts) and
+  [src/ui/fanfare.ts](src/ui/fanfare.ts). In a shared result they are 🟩 🟦 🟪 🟨. Nobody who
+  asked for less motion sees the show.
 - The score is both sides added up, plus the lighter side again. Every hundred points is a
   level: Bench, Starter, All-Star, MVP, GOAT.
 - The end shows your score on a painted hill of a hundred players, with a ball of your

@@ -5,7 +5,7 @@ import { playerById } from '../data/players';
 import type { SportId } from '../data/types';
 import { beats } from './crowd';
 import { fameOf } from './fame';
-import { countHigher, SUPER_RARE, rarityScores } from './scoring';
+import { countHigher, rarityScores, tierOf } from './scoring';
 import { storage } from './storage';
 
 /** Picks for the whole run, spread over both sports however the player likes. */
@@ -158,6 +158,8 @@ export function verdictOf(score: Score): Verdict {
 }
 
 const ICON: Record<SportId, string> = { football: '⚽', nba: '🏀' };
+/** One for each step in rarity. */
+const TIER_MARKS = ['🟩', '🟦', '🟪', '🟨'];
 
 /** Never names an answer, so posting it cannot spoil the day. */
 export function shareText(run: Run, link: string): string {
@@ -165,7 +167,7 @@ export function shareText(run: Run, link: string): string {
   const marks = SIDES.map(
     (sport) =>
       `${ICON[sport]} ${score[sport]}${lighterSide(score) === sport ? ' ×2' : ''} ${picksIn(run, sport)
-        .map((p) => (!p.answer ? '⬜' : p.answer.points >= SUPER_RARE ? '🟨' : p.answer.points >= 70 ? '🟪' : p.answer.points >= 40 ? '🟦' : '🟩'))
+        .map((p) => (p.answer ? TIER_MARKS[tierOf(p.answer.points)] : '⬜'))
         .join('')}`,
   );
   return [`Ball Knowledge No. ${run.day}: ${score.total} points, ${verdictOf(score).title}`, ...marks, link].join('\n').trim();

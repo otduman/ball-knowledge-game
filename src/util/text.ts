@@ -7,6 +7,8 @@ const LETTERS: Record<string, string> = { ı: 'i', ø: 'o', æ: 'ae', œ: 'oe', 
  * the input is decomposed with NFD first.
  */
 function plain(value: string): string {
+  // Most names have no such letters, and this runs over all 22,000 of them.
+  if (/^[\x20-\x7e]*$/.test(value)) return value.toLowerCase();
   return value.toLowerCase().replace(/[ıøæœðđþßłə]/g, (c) => LETTERS[c] as string).normalize('NFD').replace(/\p{M}/gu, '');
 }
 

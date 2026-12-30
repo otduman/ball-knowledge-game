@@ -2,6 +2,13 @@ export const LEAST_POINTS = 10;
 export const MOST_POINTS = 100;
 /** A name worth this much is a super rare name, and the page makes a scene of it. */
 export const SUPER_RARE = 95;
+/** Where each step up in rarity starts, from the most obvious names to the rarest. */
+const TIERS = [LEAST_POINTS, 40, 70, SUPER_RARE] as const;
+
+/** Which step a right name is on: 0 is obvious, 3 is super rare. */
+export function tierOf(points: number): number {
+  return Math.max(0, TIERS.filter((from) => points >= from).length - 1);
+}
 
 /**
  * How far down a list the points stop rising. Past this many better-known

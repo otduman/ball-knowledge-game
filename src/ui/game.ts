@@ -25,19 +25,20 @@ import {
   themeFor,
   verdictOf,
 } from '../engine/daily';
-import { SUPER_RARE } from '../engine/scoring';
+import { SUPER_RARE, tierOf } from '../engine/scoring';
 import { copyText } from './clipboard';
 import { byId, el } from './dom';
 import { paint } from './paint';
 import type { Weighing } from './scale';
 import { COLOUR } from './scale';
+import { shotFor } from './tag';
 import { Typing } from './typing';
 import { count } from './visits';
 
 /** From the last ball falling to the result, long enough to watch the scale settle. */
 const LAST_LOOK_MS = 3200;
 /** A super rare name takes this much longer to play out. */
-const SUPER_RARE_MS = 2200;
+const SUPER_RARE_MS = 3000;
 /** Names on the answers page for each sport, before it only says how many more there are. */
 const MOST_LISTED = 120;
 /** Lets the search close before the ball falls. */
@@ -105,8 +106,9 @@ class Game {
     });
     scale.onLand = (sport, points) => {
       this.landed(sport);
-      // Phones that can, thump.
-      if (points >= SUPER_RARE) navigator.vibrate?.([70, 40, 160]);
+      // Phones that can, thump: for the rarest, once with every word.
+      const thump = [0, 0, 60, [70, 340, 50, 250, 50, 400, 140]][points ? tierOf(points) : 0];
+      if (thump) navigator.vibrate?.(thump);
     };
     byId('answers-close').style.backgroundImage = `url(${paint('dab_paper')})`;
     byId('answers-close').addEventListener('click', () => this.closeAnswers());
@@ -215,7 +217,7 @@ class Game {
     this.run = next;
     if (!this.practice) saveRun(next);
     const points = next.picks[next.picks.length - 1]?.answer?.points ?? 0;
-    byId('said').textContent = points ? `${points >= SUPER_RARE ? 'Ball knowledge! ' : ''}${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
+    byId('said').textContent = points ? `${shotFor(sport, points)}! ${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
     this.render();
     window.setTimeout(() => {
       if (this.run.day === next.day) this.scale.drop(sport, points);

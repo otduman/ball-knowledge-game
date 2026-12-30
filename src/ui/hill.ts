@@ -15,6 +15,8 @@ const SCALE_GONE = 0.6;
 const GROWN = 1.7;
 const DROPPED = 1.6;
 const GRAVITY = 1700;
+/** By now the ball lies still on the slope, with its name over it. */
+const AT_REST = 4.5;
 
 const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
 const ease = (n: number) => 1 - (1 - clamp(n)) ** 3;
@@ -59,6 +61,11 @@ export class Hill {
 
   step(dt: number): void {
     if (this.time >= 0) this.time += dt;
+  }
+
+  /** Whether anything about it still changes. */
+  get moving(): boolean {
+    return this.time >= 0 && this.time < AT_REST;
   }
 
   /** How far the hill has taken the scale's place, 0 to 1. */
