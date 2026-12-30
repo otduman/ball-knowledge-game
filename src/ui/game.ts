@@ -14,10 +14,12 @@ import {
   chooseSides,
   chosenSides,
   daysPlayed,
+  isNobody,
   isOver,
   lighterSide,
   loadRun,
   nextExtra,
+  NOBODIES,
   pick,
   PICKS,
   questionFor,
@@ -34,6 +36,7 @@ import { copyText } from './clipboard';
 import { byId, el } from './dom';
 import { paint } from './paint';
 import type { Weighing } from './scale';
+import { SECONDS } from './clock';
 import { COLOUR } from './scale';
 import { shotFor } from './tag';
 import { Typing } from './typing';
@@ -45,6 +48,9 @@ const LAST_LOOK_MS = 3200;
 const SUPER_RARE_MS = 3000;
 /** Names on the answers page for each sport, before it only says how many more there are. */
 const MOST_LISTED = 120;
+/** From the second sport chosen to the game: its ball lands, then the page clears. */
+const CHOSEN_MS = 750;
+const CLEAR_MS = 250;
 /** Lets the search close before the ball falls. */
 const DROP_MS = 350;
 
@@ -52,6 +58,7 @@ const NAMES = new Set(PLAYERS.map((a) => a.name));
 
 /** The surname, unless that is somebody else's whole name: "C. Ronaldo". */
 function shortName(name: string): string {
+  if (NOBODIES.some((p) => p.name === name)) return name;
   const at = name.indexOf(' ');
   if (at < 0) return name;
   const rest = name.slice(at + 1);
@@ -60,6 +67,8 @@ function shortName(name: string): string {
 
 /** The game's own address, without the challenge or practice theme it was opened with. */
 const HOME = () => window.location.origin + window.location.pathname;
+
+const pause = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
 
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -157,6 +166,7 @@ class Game {
     this.day = run.day;
     this.ended = isOver(run);
     this.totals = [...scoreOf(run).weights];
+    this.typing.nextName();
     this.scale.fill(run.picks.map((p) => ({ sport: p.sport, points: p.answer?.points ?? 0 })));
     this.render();
   }
@@ -221,7 +231,7 @@ class Game {
     const list = this.run.picks.filter((p) => p.sport === sport);
     return el('span', { className: 'names' }, list.map(({ athlete, answer }) => {
       const name = shortName(athlete.name);
-      if (!answer) return el('span', { className: 'wrong', text: name });
+      if (!answer) return el('span', { className: isNobody(athlete) ? 'slow' : 'wrong', text: name });
       const points = el('b', { text: String(answer.points) });
       return el('span', { className: answer.points >= SUPER_RARE ? 'rarest' : '' }, at ? [points, name] : [name, points]);
     }));
@@ -231,7 +241,7 @@ class Game {
     const made = this.run.picks;
     const open = this.run.sides.filter((sport) => canPick(this.run, sport));
     let hint = '';
-    if (made.length === 0) hint = this.keepGoing() ?? 'Press a plus to name a player';
+    if (made.length === 0) hint = this.keepGoing() ?? `Press a plus. You get ${SECONDS} seconds a name`;
     else if (open.length === 1) hint = `Your last name has to be ${sportById(open[0] as SportId).one}`;
     if (hint) return el('p', { className: 'foot', text: hint });
 
@@ -267,12 +277,14 @@ class Game {
     const next = pick(this.run, sport, athlete);
     if (!next) return;
     this.run = next;
+    this.typing.nextName();
     if (!this.practice) saveRun(next, this.late);
     const points = next.picks[next.picks.length - 1]?.answer?.points ?? 0;
-    byId('said').textContent = points ? `${shotFor(sport, points)}! ${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
+    if (isNobody(athlete)) byId('said').textContent = 'Time’s up. That name is lost.';
+    else byId('said').textContent = points ? `${shotFor(sport, points)}! ${athlete.name}: ${points} points` : `${athlete.name} is not on the list`;
     this.render();
     window.setTimeout(() => {
-      if (this.run === next) this.scale.drop(sport, points);
+      if (this.run === next) this.scale.drop(sport, points, isNobody(athlete));
     }, DROP_MS);
     if (!isOver(next)) return;
     if (!this.practice) count('finished');
@@ -388,7 +400,7 @@ class Game {
       const list = el('section', { className: 'theirs' }, [
         el('h4', { text: 'Your friend named' }),
         el('ul', {}, named.map(({ athlete, answer }) =>
-          el('li', { className: answer ? '' : 'wrong' }, [
+          el('li', { className: answer ? '' : isNobody(athlete) ? 'slow' : 'wrong' }, [
             el('span', { text: athlete.name }),
             el('b', { text: String(answer?.points ?? 0) }),
           ]),
@@ -445,23 +457,33 @@ class Game {
   /** Two taps, two sports: the second one starts the game. */
   openSports(): void {
     const page = byId('sports');
+    page.classList.remove('chosen', 'leaving');
     const chosen = new Set<SportId>();
     byId('sport-list').replaceChildren(...SPORTS.map(({ id, label }) => {
       const button = el('button', { attrs: { type: 'button', 'aria-pressed': 'false' } }, [
-        el('img', { attrs: { src: paint(`ball_${id}0_0`), alt: '' } }),
-        el('span', { text: label }),
+        el('span', { className: 'ball' }, [
+          el('i', { attrs: { style: `background-image:url(${paint(`dab_${id}`)})` } }),
+          el('img', { attrs: { src: paint(`ball_${id}0_0`), alt: '' } }),
+        ]),
+        el('span', { className: 'label', text: label }),
       ]);
       button.style.setProperty('--colour', COLOUR[id]);
       button.addEventListener('click', () => {
         if (chosen.size > 1) return;
-        if (!chosen.delete(id)) chosen.add(id);
+        if (!chosen.delete(id)) {
+          chosen.add(id);
+          navigator.vibrate?.(25);
+        }
         button.setAttribute('aria-pressed', String(chosen.has(id)));
         const sides = sidesOf([...chosen]);
         if (!sides) return;
         if (!this.practice) chooseSides(sides);
-        void this.open(sides).then(() => {
-          page.hidden = true;
+        page.classList.add('chosen');
+        void Promise.all([this.open(sides), pause(CHOSEN_MS)]).then(async () => {
+          page.classList.add('leaving');
           byId('game').inert = false;
+          await pause(CLEAR_MS);
+          page.hidden = true;
         });
       });
       return button;

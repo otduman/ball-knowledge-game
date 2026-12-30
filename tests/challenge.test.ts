@@ -4,7 +4,7 @@ import type { Sides } from '../src/data/sports';
 import { SPORTS } from '../src/data/sports';
 import { challengeIn, challengeLink, challengeText, codeOf } from '../src/engine/challenge';
 import type { Run } from '../src/engine/daily';
-import { answersTo, pick, scoreOf, startRun, themeFor } from '../src/engine/daily';
+import { answersTo, nobody, pick, scoreOf, startRun, themeFor } from '../src/engine/daily';
 
 const wrong = (sport: string, day: number) =>
   PLAYERS.find((p) => p.sport === sport && !answersTo(themeFor(day)[p.sport]).some((a) => a.athlete.id === p.id));
@@ -31,6 +31,13 @@ describe('a challenge link', () => {
         expect(challengeIn(new URL(link).search, 364)).toEqual(run);
       }
     }
+  });
+
+  it('brings back a name lost to the clock', () => {
+    let run = runOf(5, PAIRS[0]!);
+    run = { ...run, picks: run.picks.slice(0, 3) };
+    for (const sport of PAIRS[0]!) run = pick(run, sport, nobody(sport))!;
+    expect(challengeIn(new URL(challengeLink(run, HOME)).search, 5)).toEqual(run);
   });
 
   it('is refused before its day, and when it is cut short', () => {

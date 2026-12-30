@@ -3,7 +3,7 @@ import { statFor, THEMES } from '../data/daily';
 import type { Player } from '../data/players';
 import { playerById } from '../data/players';
 import type { Sides } from '../data/sports';
-import { FIRST_SIDES, sidesOf, sportById } from '../data/sports';
+import { FIRST_SIDES, sidesOf, sportById, SPORTS } from '../data/sports';
 import type { SportId } from '../data/types';
 import { beats } from './crowd';
 import { fameOf } from './fame';
@@ -22,6 +22,7 @@ export interface Answer {
 
 export interface Pick {
   sport: SportId;
+  /** The one called, or `nobody` when the time ran out. */
   athlete: Player;
   /** Undefined when the name was wrong. */
   answer: Answer | undefined;
@@ -32,6 +33,17 @@ export interface Run {
   sides: Sides;
   picks: readonly Pick[];
 }
+
+/** Takes the place of a name when the time ran out, one for each sport. */
+export const NOBODIES: readonly Player[] = SPORTS.map(({ id }) => ({
+  id: `${id}:-`, name: 'Too slow', sport: id, aliases: [], languages: 0, reads: 0, allStar: false,
+}));
+
+export function nobody(sport: SportId): Player {
+  return NOBODIES.find((p) => p.sport === sport) as Player;
+}
+
+export const isNobody = (athlete: Player) => NOBODIES.includes(athlete);
 
 export function themeFor(day: number): Theme {
   const at = (((day - 1) % THEMES.length) + THEMES.length) % THEMES.length;
@@ -91,7 +103,7 @@ export function canPick(run: Run, sport: SportId): boolean {
 /** Null when the pick cannot be played, which costs nothing. */
 export function pick(run: Run, sport: SportId, athlete: Player): Run | null {
   if (!canPick(run, sport) || athlete.sport !== sport) return null;
-  if (run.picks.some((p) => p.athlete.id === athlete.id)) return null;
+  if (!isNobody(athlete) && run.picks.some((p) => p.athlete.id === athlete.id)) return null;
   const question = questionFor(themeFor(run.day), sport);
   const answer = answersTo(question).find((a) => a.athlete.id === athlete.id);
   return { ...run, picks: [...run.picks, { sport, athlete, answer }] };
@@ -213,7 +225,7 @@ export function loadRun(day: number, sides: Sides = FIRST_SIDES, late = false): 
   let run = startRun(day, sides);
   if (!Array.isArray(ids)) return run;
   for (const id of ids) {
-    const athlete = typeof id === 'string' ? playerById(id) : undefined;
+    const athlete = typeof id === 'string' ? playerById(id) ?? NOBODIES.find((p) => p.id === id) : undefined;
     const next = athlete ? pick(run, athlete.sport, athlete) : null;
     if (next) run = next;
   }

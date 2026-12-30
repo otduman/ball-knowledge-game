@@ -64,7 +64,7 @@ const F1 = {
   f1monaco: { id: 'f1monaco', sport: 'f1', short: 'Won the Monaco Grand Prix', ask: 'Won the Monaco Grand Prix', rule: 'Since 1950.', tell: same },
   f1family: { id: 'f1family', sport: 'f1', short: 'F1 runs in the family', ask: 'Has a father, son or brother who raced in F1', rule: 'Both of them started at least one race.', tell: same },
   f1podium: { id: 'f1podium', sport: 'f1', short: 'Finished on an F1 podium', ask: 'Finished on an F1 podium', rule: 'First, second or third in a Grand Prix.', tell: counted('podium') },
-  f1far: { id: 'f1far', sport: 'f1', short: 'F1 driver from Africa, Asia or Oceania', ask: 'Raced in F1, from Africa, Asia or Oceania', rule: 'By the country on his racing licence.', tell: same },
+  f1far: { id: 'f1far', sport: 'f1', short: 'F1 driver from Africa, Asia or Oceania', ask: 'Raced in F1, from Africa, Asia or Oceania', rule: 'By the country on the racing licence.', tell: same },
   f1win: { id: 'f1win', sport: 'f1', short: 'Won a Grand Prix', ask: 'Won a Grand Prix', rule: 'World championship races, since 1950.', tell: counted('win') },
   'at-lotus': { id: 'at-lotus', sport: 'f1', short: 'Raced for Lotus', ask: 'Raced for Lotus in F1', rule: 'The original Team Lotus, 1958 to 1994.', tell: same },
   f1starts: { id: 'f1starts', sport: 'f1', ranked: true, short: '200+ F1 races', ask: 'Started 200 or more F1 races', rule: 'Races started, not entered.', tell: (n) => `${n} starts` },
@@ -298,7 +298,7 @@ export const THEMES: readonly Theme[] = [
     ufc: UFC.ufcwrestler,
   },
   {
-    title: 'Out of Africa',
+    title: 'Far from home',
     football: { id: 'plafrica', sport: 'football', short: 'Premier League, born in Africa', ask: 'Played in the Premier League, born in Africa', rule: 'Birthplace only, whichever country he plays for.', tell: same },
     nba: { id: 'fromafrica', sport: 'nba', short: 'NBA player born in Africa', ask: 'Played in the NBA, born in Africa', rule: 'Birthplace only, whichever country he plays for.', tell: same },
     f1: F1.f1far,
@@ -326,14 +326,14 @@ export const THEMES: readonly Theme[] = [
     ufc: UFC.ufcbelt,
   },
   {
-    title: 'Three of a kind',
+    title: 'The magic three',
     football: { id: 'clhat', sport: 'football', short: 'Champions League hat-trick', ask: 'Scored a Champions League hat-trick', rule: 'Three or more in one match, since 1992.', tell: same },
     nba: { id: 'td', sport: 'nba', ranked: true, short: 'Top 25 for triple-doubles', ask: 'Top 25 for NBA triple-doubles', rule: 'Career total, regular season only.', tell: (n) => `${n} triple-doubles` },
     f1: F1.f1nowin,
     ufc: UFC.ufctourn,
   },
   {
-    title: 'Worth the wait',
+    title: 'The long road',
     football: at('football', 'mci', 'Man City'),
     nba: at('nba', 'cle', 'the Cavaliers'),
     f1: F1.f1chaser,
@@ -347,7 +347,7 @@ export const THEMES: readonly Theme[] = [
     ufc: UFC.ufcchamp,
   },
   {
-    title: 'Forever young',
+    title: 'High mileage',
     football: { id: 'wc4', sport: 'football', short: 'Went to 4+ World Cups', ask: 'Went to 4 or more World Cups', rule: 'Being in the squad counts.', tell: (n) => `${n} World Cups` },
     nba: { id: 'old40', sport: 'nba', short: 'Played in the NBA at 40', ask: 'Played in the NBA at 40 or older', rule: 'Any regular season or playoff game.', tell: same },
     f1: F1.f190s,

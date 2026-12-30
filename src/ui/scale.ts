@@ -17,8 +17,8 @@ const PAPER = '#efe6cf';
 export interface Weighing {
   /** Puts two sports on the scale, left and right. `fill` it afterwards. */
   use(sides: Sides): Promise<void>;
-  /** A ball falls into a sport's bowl. No points is a wrong name: it bounces out. */
-  drop(sport: SportId, points: number): void;
+  /** A ball falls into a sport's bowl. No points is a wrong name, or a late one: it bounces out. */
+  drop(sport: SportId, points: number, late?: boolean): void;
   /** Puts balls straight in at rest, for a run picked up where it was left. */
   fill(balls: ReadonlyArray<{ sport: SportId; points: number }>): void;
   /** The run is over: the scale makes way for the hill, with you on it and a friend to compare with. `fill` brings the scale back. */
@@ -45,6 +45,8 @@ interface Ball {
   /** Bounced out: a wrong name on its way off the scale. */
   gone: boolean;
   alpha: number;
+  /** The time ran out before a name was given. */
+  late: boolean;
 }
 
 interface Bowl {
@@ -56,7 +58,7 @@ interface Bowl {
 
 interface Speck { x: number; y: number; vx: number; vy: number; length: number; width: number; colour: string; left: number }
 /** The paper tag over a bowl: which shot it was, and the points. */
-interface Label { sport: SportId; points: number; x: number; y: number; size: number; age: number }
+interface Label { sport: SportId; word: string; points: number; x: number; y: number; size: number; age: number }
 const LABEL_LASTS = 2;
 
 const [PIVOT_X, PIVOT_Y] = geo.pivot as [number, number];
@@ -170,7 +172,7 @@ export class Scale implements Weighing {
     }
   }
 
-  drop(sport: SportId, points: number): void {
+  drop(sport: SportId, points: number, late = false): void {
     this.wake();
     const { balls } = this.bowls[sport];
     const n = balls.length;
@@ -185,6 +187,7 @@ export class Scale implements Weighing {
       landed: false,
       gone: false,
       alpha: 1,
+      late,
     });
     if (this.still.matches) this.settle();
     else if (tierOf(points) >= 2 && this.page) this.fanfare.begin(points >= SUPER_RARE, this.image(`bg_${this.sides[0]}_${this.shape}`), COLOUR[sport]);
@@ -421,6 +424,7 @@ export class Scale implements Weighing {
     }
     this.labels.push({
       sport,
+      word: ball.late ? 'Too slow' : shotFor(sport, ball.points),
       points: ball.points,
       x,
       y: y - 44 * k,
@@ -522,12 +526,11 @@ export class Scale implements Weighing {
       ctx.stroke();
     }
     for (const l of this.labels) {
-      const word = shotFor(l.sport, l.points);
-      const reach = tagReach(ctx, word, l.size) + 10;
+      const reach = tagReach(ctx, l.word, l.size) + 10;
       ctx.save();
       ctx.globalAlpha = clamp((LABEL_LASTS - l.age) * 3, 0, 1);
       ctx.translate(clamp(l.x, reach, (this.page as Layout).width - reach), l.y);
-      drawTag(ctx, word, l.points, COLOUR[l.sport], l.size, l.age, -this.sign(l.sport));
+      drawTag(ctx, l.word, l.points, COLOUR[l.sport], l.size, l.age, -this.sign(l.sport));
       ctx.restore();
     }
     ctx.globalAlpha = 1;

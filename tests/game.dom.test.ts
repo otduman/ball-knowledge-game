@@ -149,6 +149,33 @@ describe('the game on the page', () => {
     expect(loadRun(1).picks).toHaveLength(1);
   });
 
+  it('gives a minute for each name, which closing the search does not win back', () => {
+    const open = () => !$('#typing')?.hidden;
+    type('football', '');
+    expect(text('#seconds')).toBe('60');
+    vi.advanceTimersByTime(40_000);
+    expect(text('#seconds')).toBe('20');
+    $('#typing-close')?.click();
+    vi.advanceTimersByTime(30_000);
+    type('nba', 'a name half typ');
+    expect(text('#seconds')).toBe('20');
+    vi.advanceTimersByTime(20_000);
+    expect($<HTMLInputElement>('#name')?.value).toBe('Time’s up');
+    // Closing now does not save the name either.
+    $('#typing-close')?.click();
+    vi.advanceTimersByTime(5000);
+    expect(open()).toBe(false);
+    expect(loadRun(1).picks.map((p) => [p.sport, p.athlete.name, p.answer])).toEqual([['nba', 'Too slow', undefined]]);
+    expect(scale.dropped).toEqual([['nba', 0]]);
+    expect(text('.side.right .names')).toBe('Too slow');
+    // The next name has a full minute, and can be lost the same way.
+    type('nba', '');
+    expect(text('#seconds')).toBe('60');
+    vi.advanceTimersByTime(62_000);
+    expect(open()).toBe(false);
+    expect(loadRun(1).picks).toHaveLength(2);
+  });
+
   it('holds the last name for a sport that has had none', () => {
     for (const i of [0, 1, 2, 3]) name('football', answer('football', i));
     expect($<HTMLButtonElement>('.side.left')?.disabled).toBe(true);
@@ -193,7 +220,7 @@ describe('the game on the page', () => {
     expect(sport(3).getAttribute('aria-pressed')).toBe('false');
     sport(3).click();
     sport(2).click();
-    await vi.advanceTimersByTimeAsync(10);
+    await vi.advanceTimersByTimeAsync(1100);
     expect($('#sports')?.hidden).toBe(true);
     expect(scale.sides).toEqual(['f1', 'ufc']);
     expect([...document.querySelectorAll<HTMLElement>('.side')].map((s) => s.dataset.sport)).toEqual(['f1', 'ufc']);

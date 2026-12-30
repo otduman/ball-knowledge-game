@@ -60,6 +60,7 @@ header { padding: 14px 24px 0; }
 .names b { margin: 0 6px; font-weight: 500; opacity: .75; }
 .right .names b { margin-left: 0; }
 .names .wrong { text-decoration: line-through; opacity: .6; }
+.names .slow { opacity: .6; font-style: italic; }
 .names .rarest, .names .rarest b { color: #f7cf6b; opacity: 1; }
 .question { min-height: 56px; margin: 8px 0 4px; color: var(--colour); font-size: 29px; line-height: .95; letter-spacing: .01em; }
 .add { display: flex; align-items: center; gap: 12px; min-height: 80px; }
@@ -140,11 +141,26 @@ header { padding: 14px 24px 0; }
 #sports h2, #invite h2 { font-size: 62px; line-height: .9; }
 #sports p, #invite p { margin-top: 8px; font-size: 18px; text-wrap: balance; }
 #sport-list { display: grid; grid-template-columns: repeat(2, 150px); gap: 14px 18px; margin-top: 26px; }
-#sport-list button { display: grid; justify-items: center; gap: 4px; padding: 10px 0; font: 400 34px/1 var(--poster); text-transform: uppercase; transition: transform .15s; }
-#sport-list img { width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 8px 14px #000a); transition: transform .2s; }
-#sport-list button:hover img { transform: scale(1.06); }
-#sport-list [aria-pressed='true'] { color: var(--colour); }
-#sport-list [aria-pressed='true'] img { transform: translateY(-8px) scale(1.14) rotate(-8deg); }
+#sport-list button { display: grid; justify-items: center; gap: 4px; padding: 10px 0; font: 400 34px/1 var(--poster); text-transform: uppercase; transition: opacity .3s, transform .3s; }
+#sport-list .ball { position: relative; display: grid; place-items: center; }
+#sport-list img { position: relative; width: 112px; height: 112px; object-fit: contain; filter: drop-shadow(0 8px 14px #000a); transition: transform .2s; }
+#sport-list .label { padding: 4px 10px 2px; transition: rotate .2s; }
+@media (hover: hover) { #sport-list button:hover img { transform: scale(1.06); } }
+/* Under the finger it is pressed flat. Let go, it jumps off a splash of its paint and is tagged. */
+#sport-list button:active img { transform: scale(1.08, .84) translateY(8px); transition-duration: .06s; }
+#sport-list .ball i { position: absolute; inset: -34px; background: center / contain no-repeat; scale: 0; opacity: 0; transition: scale .2s, opacity .2s; }
+#sport-list [aria-pressed='true'] .ball i { scale: 1; opacity: .95; rotate: 24deg; animation: splash .45s cubic-bezier(.2, 1.5, .4, 1); }
+#sport-list [aria-pressed='true'] img { transform: scale(1.1) rotate(-10deg); animation: jump .6s; }
+#sport-list [aria-pressed='true'] .label { position: relative; background: var(--paper); color: #14100f; rotate: -3deg; animation: stamp .3s; }
+@keyframes splash { from { scale: .2; opacity: 0; rotate: -50deg; } }
+@keyframes jump {
+  0% { transform: scale(1.22, .72) translateY(14px); }
+  32% { transform: translateY(-34px) scale(.94, 1.12) rotate(-26deg); }
+  60% { transform: translateY(0) scale(1.2, .98) rotate(-12deg); }
+  78% { transform: translateY(-9px) scale(1.08, 1.12) rotate(-10deg); }
+}
+.chosen #sport-list [aria-pressed='false'] { opacity: 0; transform: translateY(26px) scale(.9); }
+#sports.leaving { opacity: 0; transition: opacity .25s; }
 
 #invite h2 { font-size: 104px; text-shadow: 0 3px 0 #000a; }
 #invite p { max-width: 330px; }
@@ -183,7 +199,7 @@ header { padding: 14px 24px 0; }
   display: block;
   width: 100%;
   height: 72px;
-  margin: 20px 0 16px;
+  margin: 18px 0 8px;
   padding: 6px 16px 0;
   border: 0;
   border-radius: 0;
@@ -198,6 +214,23 @@ header { padding: 14px 24px 0; }
   rotate: -1.2deg;
 }
 #name::placeholder { color: #14100f; opacity: .42; }
+/* The time left: a stroke of paint, and a ball that rolls back over it. */
+#clock { display: flex; align-items: center; gap: 24px; height: 34px; margin-bottom: 4px; }
+#clock-track { position: relative; flex: 1; height: 16px; margin-left: 4px; }
+#clock canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#clock-empty { opacity: .75; }
+#clock-full { animation: drain var(--length) linear var(--gone) both; }
+#clock-run { position: absolute; inset: 0; animation: roll-back var(--length) linear var(--gone) both; }
+#clock-ball { position: absolute; left: 100%; top: -8px; width: 32px; height: 32px; margin-left: -16px; background: center / contain no-repeat; filter: drop-shadow(0 2px 4px #000b); animation: turn var(--length) linear var(--gone) both; }
+@keyframes drain { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
+@keyframes roll-back { to { transform: translateX(-100%); } }
+@keyframes turn { to { transform: rotate(var(--turns)); } }
+#seconds { width: 34px; text-align: center; color: #efe6cfcc; font: 400 26px/1 var(--poster); }
+#seconds b { display: inline-block; font-weight: 400; }
+.hurry #seconds b { min-width: 30px; padding: 4px 6px 2px; background: var(--paper); color: #14100f; font-size: 28px; rotate: -4deg; animation: stamp .25s; }
+.up #clock-full, .up #clock-run { visibility: hidden; }
+#name:read-only { caret-color: transparent; animation: shake .4s; }
+@keyframes shake { 20%, 60% { translate: -7px; } 40%, 80% { translate: 7px; } }
 #tip { margin-top: 8px; color: #efe6cfcc; }
 #tip:empty { display: none; }
 #matches button { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; font: 400 29px var(--poster); letter-spacing: .01em; text-align: left; }
@@ -221,7 +254,7 @@ header { padding: 14px 24px 0; }
 #lists .theirs { padding-bottom: 4px; }
 #lists h4 { margin: 0 0 4px; font: 700 16px/1.2 var(--text); }
 #lists .theirs li, #lists .theirs b { color: var(--colour); font-weight: 700; opacity: 1; }
-#lists .theirs .wrong { opacity: .6; }
+#lists .theirs .wrong, #lists .theirs .slow { opacity: .6; }
 #lists .theirs .wrong span { text-decoration: line-through; }
 #answers-foot {
   position: absolute;
@@ -316,7 +349,12 @@ header { padding: 14px 24px 0; }
 .wide #typing-close { right: calc(50% - 352px); top: 110px; }
 .wide #ask { font-size: 46px; }
 .wide #rule { margin-top: 8px; font-size: 24px; color: var(--paper); }
-.wide #name { height: 104px; margin: 28px 0 22px; padding: 8px 24px 0; font-size: 68px; }
+.wide #name { height: 104px; margin: 28px 0 14px; padding: 8px 24px 0; font-size: 68px; }
+.wide #clock { gap: 34px; height: 46px; margin-bottom: 10px; }
+.wide #clock-track { height: 22px; }
+.wide #clock-ball { top: -11px; width: 44px; height: 44px; margin-left: -22px; }
+.wide #seconds { width: 50px; font-size: 38px; }
+.wide .hurry #seconds b { font-size: 40px; }
 .wide #tip { font-size: 24px; color: var(--paper); }
 .wide #matches button { height: 58px; font-size: 36px; }
 .wide #matches img { width: 42px; height: 42px; }
@@ -356,6 +394,10 @@ header { padding: 14px 24px 0; }
 .short #typing-close { top: 8px; }
 .short #ask { font-size: 34px; }
 .short #name { height: 62px; margin: 12px 0 10px; padding: 4px 18px 0; font-size: 44px; }
+.short #clock { height: 32px; margin-bottom: 2px; }
+.short #clock-track { height: 16px; }
+.short #clock-ball { top: -8px; width: 32px; height: 32px; margin-left: -16px; }
+.short #seconds, .short .hurry #seconds b { font-size: 28px; }
 .short #matches button { height: 46px; font-size: 28px; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -59,6 +59,14 @@
     <button id="typing-close" type="button" aria-label="Close"></button>
     <input id="name" type="text" role="combobox" aria-expanded="false" aria-controls="matches" aria-autocomplete="list"
            aria-labelledby="ask" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    <div id="clock">
+      <div id="clock-track" aria-hidden="true">
+        <canvas id="clock-empty"></canvas>
+        <canvas id="clock-full"></canvas>
+        <div id="clock-run"><i id="clock-ball"></i></div>
+      </div>
+      <div id="seconds" role="timer" aria-label="Seconds left"></div>
+    </div>
     <p id="tip" aria-live="polite"></p>
     <ul id="matches" role="listbox" aria-label="Matching players"></ul>
   </div>

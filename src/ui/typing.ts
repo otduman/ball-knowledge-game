@@ -3,13 +3,17 @@ import type { Player } from '../data/players';
 import { sportById } from '../data/sports';
 import type { SportId } from '../data/types';
 import { MIN_QUERY_LENGTH, searchPlayers } from '../engine/search';
+import { nobody } from '../engine/daily';
 import { findTyped, normalize } from '../util/text';
+import { Clock } from './clock';
 import { byId, el } from './dom';
 import { paint } from './paint';
 import { COLOUR } from './scale';
 
 /** Four, not more: the list confirms a spelling, it is not a menu to browse. */
 const LIMIT = 4;
+/** How long "Time’s up" stays on the paper. */
+const UP_MS = 1100;
 
 /**
  * Naming a player. The question and the typed name sit at the top of the page,
@@ -24,6 +28,8 @@ export class Typing {
   private exclude: ReadonlySet<string> = new Set();
   private found: Player[] = [];
   private active = 0;
+  private readonly clock = new Clock(() => this.timeUp());
+  private upTimer: number | undefined;
 
   constructor(
     private readonly onName: (sport: SportId, athlete: Player) => void,
@@ -42,14 +48,48 @@ export class Typing {
     byId('ask').textContent = question.ask;
     byId('rule').textContent = question.rule;
     this.input.value = '';
+    this.input.readOnly = false;
     this.input.placeholder = sportById(sport).prompt;
     this.panel.hidden = false;
     this.search();
     // Straight away, inside the tap: iOS only brings up the keyboard then.
     this.input.focus();
+    this.clock.start(sport);
   }
 
-  private close(named = false): void {
+  /** A full clock for the next name. */
+  nextName(): void {
+    this.clock.reset();
+  }
+
+  /** Says so where the name would have been, and then the name is lost. */
+  private timeUp(): void {
+    this.input.value = '';
+    this.search();
+    this.tip.textContent = '';
+    this.input.value = 'Time’s up';
+    this.input.readOnly = true;
+    navigator.vibrate?.([60, 60, 60]);
+    this.upTimer = window.setTimeout(() => this.lose(), UP_MS);
+  }
+
+  private lose(): void {
+    const { sport } = this;
+    if (!sport) return;
+    this.shut(true);
+    this.onName(sport, nobody(sport));
+  }
+
+  private close(): void {
+    // Closing does not win back a name the time ran out on.
+    if (this.upTimer !== undefined) this.lose();
+    else this.shut(false);
+  }
+
+  private shut(named: boolean): void {
+    window.clearTimeout(this.upTimer);
+    this.upTimer = undefined;
+    this.clock.stop();
     const { sport } = this;
     this.sport = null;
     this.panel.hidden = true;
@@ -61,7 +101,7 @@ export class Typing {
     const athlete = this.found[index];
     const { sport } = this;
     if (!athlete || !sport) return;
-    this.close(true);
+    this.shut(true);
     this.onName(sport, athlete);
   }
 
@@ -88,7 +128,7 @@ export class Typing {
 
     const missing = MIN_QUERY_LENGTH - typed.length;
     if (this.found.length > 0) this.tip.textContent = '';
-    else if (typed === '') this.tip.textContent = 'A wrong name uses up one of your five.';
+    else if (typed === '') this.tip.textContent = 'A wrong or late name uses up one of your five.';
     else if (missing > 0) this.tip.textContent = `${missing} more ${missing === 1 ? 'letter' : 'letters'} and names will show`;
     else this.tip.textContent = 'No player by that name. Check the spelling.';
   }

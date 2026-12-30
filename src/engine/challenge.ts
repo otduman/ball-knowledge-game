@@ -2,7 +2,7 @@ import type { Player } from '../data/players';
 import { PLAYERS } from '../data/players';
 import { sidesOf } from '../data/sports';
 import type { Run, Verdict } from './daily';
-import { isOver, pick, scoreOf, shareText, startRun, verdictOf } from './daily';
+import { isOver, NOBODIES, pick, scoreOf, shareText, startRun, verdictOf } from './daily';
 
 /**
  * A challenge is a finished run inside a link: "?vs=364-" and a code for each of
@@ -38,7 +38,7 @@ export function challengeLink(run: Run, home: string): string {
 export function challengeIn(query: string, today: number): Run | null {
   const [, day, codes] = /^(\d{1,6})-([0-9a-z]+)$/.exec(new URLSearchParams(query).get(PARAM) ?? '') ?? [];
   if (!day || !codes || Number(day) < 1 || Number(day) > today) return null;
-  byCode ??= new Map(PLAYERS.map((p) => [codeOf(p.id), p]));
+  byCode ??= new Map([...PLAYERS, ...NOBODIES].map((p) => [codeOf(p.id), p]));
   const named = (codes.match(new RegExp(`.{1,${CODE_LENGTH}}`, 'g')) ?? []).map((code) => byCode?.get(code));
   const sides = sidesOf([...new Set(named.map((p) => p?.sport ?? ''))]);
   if (!sides) return null;
